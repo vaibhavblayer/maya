@@ -85,17 +85,24 @@ class ProblemRepository:
         *,
         subject: Optional[schemas.Subject] = None,
         topics: Optional[Iterable[str]] = None,
+        difficulty_min: Optional[int] = None,
         difficulty_max: Optional[int] = None,
+        limit: Optional[int] = None,
     ) -> list[schemas.ProblemRecord]:
         """Return problems filtered by optional criteria."""
         stmt = select(models.Problem)
         if subject:
             stmt = stmt.where(models.Problem.subject == subject.value)
+        if difficulty_min is not None:
+            stmt = stmt.where(models.Problem.difficulty >= difficulty_min)
         if difficulty_max is not None:
             stmt = stmt.where(models.Problem.difficulty <= difficulty_max)
         if topics:
             for topic in topics:
                 stmt = stmt.where(models.Problem.topics.contains([topic]))
+        stmt = stmt.order_by(models.Problem.created_at.desc())
+        if limit is not None:
+            stmt = stmt.limit(limit)
 
         results = self._session.execute(stmt).scalars().all()
         return [_to_problem_record(problem) for problem in results]
@@ -142,6 +149,41 @@ class ProblemRepository:
         if current is None:
             return 1
         return current + 1
+
+    def get_derived_problem(
+        self,
+        problem_id: str,
+        derived_type: schemas.ProblemFormType,
+        version: Optional[int] = None,
+    ) -> models.DerivedProblem:
+        stmt = select(models.DerivedProblem).where(
+            models.DerivedProblem.problem_id == problem_id,
+            models.DerivedProblem.derived_type == derived_type.value,
+        )
+        if version is not None:
+            stmt = stmt.where(models.DerivedProblem.version == version)
+        else:
+            stmt = stmt.order_by(models.DerivedProblem.version.desc()).limit(1)
+
+        try:
+            derived = self._session.execute(stmt).scalar_one()
+        except NoResultFound as exc:
+            raise ProblemNotFoundError(
+                f"Derived problem not found for {problem_id} ({derived_type.value})"
+            ) from exc
+        return derived
+
+    def update_derived_status(
+        self,
+        problem_id: str,
+        derived_type: schemas.ProblemFormType,
+        status: schemas.DerivedProblemStatus,
+        version: Optional[int] = None,
+    ) -> int:
+        derived = self.get_derived_problem(problem_id, derived_type, version)
+        derived.status = status.value
+        self._session.add(derived)
+        return derived.version
 
 
 # ------------------------------------------------------------------------------

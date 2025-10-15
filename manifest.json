@@ -19,7 +19,18 @@
       },
       "output_schema": {
         "type": "array",
-        "items": {"type": "object", "properties": {"problem_id": {"type": "string"}, "statement": {"type": "string"}}}
+        "items": {
+          "type": "object",
+          "properties": {
+            "problem_id": {"type": "string"},
+            "subject": {"type": "string"},
+            "chapter": {"type": ["string", "null"]},
+            "topics": {"type": "array", "items": {"type": "string"}},
+            "difficulty": {"type": ["integer", "null"]},
+            "problem_text": {"type": "string"},
+            "type": {"type": "string"}
+          }
+        }
       }
     },
     {
@@ -85,7 +96,8 @@
           "problem_id": {"type": "string"},
           "target": {"type": "string", "enum": ["solution", "derived"]},
           "version": {"type": "integer"},
-          "decision": {"type": "string", "enum": ["accept", "reject"]}
+          "decision": {"type": "string", "enum": ["accept", "reject"]},
+          "derived_type": {"type": "string", "enum": ["mcq_single", "mcq_multi", "integer_type", "subjective_type", "match_type", "assertion_reason"]}
         },
         "required": ["problem_id", "decision"]
       },

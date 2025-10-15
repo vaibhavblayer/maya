@@ -1,5 +1,5 @@
 import json
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 from openai import OpenAI
 
 from .utils import make_data_url
@@ -43,7 +43,13 @@ def _all_topics() -> List[str]:
     return uniq
 
 
-def classify_image(image_path: str, model: str, allowed_types: List[str]) -> Tuple[Dict[str, object], Dict[str, int]]:
+def classify_image(
+    image_path: str,
+    model: str,
+    allowed_types: List[str],
+    *,
+    reasoning_effort: Optional[str] = "medium",
+) -> Tuple[Dict[str, object], Dict[str, int]]:
     client = OpenAI()
     data_url = make_data_url(image_path)
 
@@ -52,9 +58,9 @@ def classify_image(image_path: str, model: str, allowed_types: List[str]) -> Tup
     topics_list = ", ".join(_all_topics())
     mapping_text = format_for_prompt()
 
-    resp = client.responses.create(
-        model=model,
-        input=[
+    request_kwargs = {
+        "model": model,
+        "input": [
             {
                 "role": "developer",
                 "content": [
@@ -88,11 +94,15 @@ def classify_image(image_path: str, model: str, allowed_types: List[str]) -> Tup
                 ],
             },
         ],
-        text={"format": {"type": "text"}},
-        reasoning={"effort": "medium"},
-        tools=[],
-        store=True,
-    )
+        "text": {"format": {"type": "text"}},
+        "tools": [],
+        "store": True,
+    }
+
+    if reasoning_effort:
+        request_kwargs["reasoning"] = {"effort": reasoning_effort}
+
+    resp = client.responses.create(**request_kwargs)
 
     raw = _extract_output_text(resp)
     try:

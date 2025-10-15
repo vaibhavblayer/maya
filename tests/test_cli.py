@@ -249,7 +249,7 @@ def test_ingest_with_image_only_uses_llm_transcriber(tmp_path, monkeypatch):
     image_path = tmp_path / "Problem_1.png"
     image_path.write_bytes(b"fake")
 
-    def fake_classify(path: str, model: str, allowed_types: list[str]):  # noqa: ANN001
+    def fake_classify(path: str, model: str, allowed_types: list[str], *, reasoning_effort=None):  # noqa: ANN001
         return (
             {
                 "type": "mcq_sc",
@@ -383,3 +383,107 @@ def test_ingest_generate_creates_derived(monkeypatch, tmp_path):
         stored = repo.get_problem("phy_auto")
 
     assert stored.derived.mcq_single is not None
+
+
+def test_tool_commands_end_to_end(tmp_path, monkeypatch):
+    db_path = tmp_path / "problems.db"
+    monkeypatch.setenv("DPP_DB_PATH", str(db_path))
+
+    tex_file = tmp_path / "tool_problem.tex"
+    tex_file.write_text(
+        "% chapter: Gravitation\n"
+        "% topics: ['Satellite Motion']\n"
+        "% type: subjective\n"
+        "\\item Tool problem text\\n"
+        "\\begin{solution}Solution\\end{solution}\n"
+    )
+
+    runner = CliRunner()
+    ingest_result = runner.invoke(
+        cli,
+        [
+            "ingest",
+            "--tex",
+            str(tex_file),
+            "--subject",
+            "physics",
+            "--id-template",
+            "phy_tool",
+            "--reset-engine",
+        ],
+    )
+    assert ingest_result.exit_code == 0
+
+    # get_problems
+    payload_get = {
+        "subject": "physics",
+        "topics": ["Satellite Motion"],
+        "limit": 5,
+    }
+    get_result = runner.invoke(cli, ["tool", "get_problems"], input=json.dumps(payload_get))
+    assert get_result.exit_code == 0
+    problems = json.loads(get_result.output)
+    assert any(item["problem_id"] == "phy_tool" for item in problems)
+
+    # generate_derived using payload
+    payload_generate = {
+        "problem_id": "phy_tool",
+        "to_type": "mcq_single",
+        "use_llm": False,
+        "payload": {
+            "question_text": "Derived question",
+            "options": {"A": "1", "B": "2", "C": "3", "D": "4"},
+            "correct_answer": "A",
+            "solution": "Solution",
+        },
+    }
+    generate_result = runner.invoke(
+        cli,
+        ["tool", "generate_derived"],
+        input=json.dumps(payload_generate),
+    )
+    assert generate_result.exit_code == 0
+    gen_response = json.loads(generate_result.output)
+    assert gen_response["status"] == "ok"
+
+    # review derived problem
+    payload_review = {
+        "problem_id": "phy_tool",
+        "target": "derived",
+        "derived_type": "mcq_single",
+        "decision": "accept",
+    }
+    review_result = runner.invoke(
+        cli,
+        ["tool", "review_problem"],
+        input=json.dumps(payload_review),
+    )
+    assert review_result.exit_code == 0
+    review_response = json.loads(review_result.output)
+    assert review_response["status"] == "ok"
+
+    # create_dpp
+    dpp_output = tmp_path / "dpp.tex"
+    payload_dpp = {
+        "topics": ["Satellite Motion"],
+        "count": 1,
+        "format": "latex",
+        "output": str(dpp_output),
+    }
+    dpp_result = runner.invoke(
+        cli,
+        ["tool", "create_dpp"],
+        input=json.dumps(payload_dpp),
+    )
+    assert dpp_result.exit_code == 0
+    dpp_response = json.loads(dpp_result.output)
+    assert dpp_response["status"] == "ok"
+    assert dpp_output.exists()
+
+    reset_engine()
+    with session_scope() as session:
+        repo = repository.ProblemRepository(session)
+        stored = repo.get_problem("phy_tool")
+
+    assert stored.derived.mcq_single is not None
+    assert stored.derived.mcq_single.status == schemas.DerivedProblemStatus.ACCEPTED

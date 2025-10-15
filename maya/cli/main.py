@@ -650,3 +650,221 @@ def ingest(
             click.secho(f"[error] Failed ingest for index {idx}: {exc}", fg="red")
 
     click.echo(f"Ingestion complete: {successes} succeeded, {failures} failed.")
+
+
+def _tool_get_problems(payload: dict) -> list[dict]:
+    limit = payload.get("limit", 10)
+    subject_value = payload.get("subject")
+    if subject_value:
+        try:
+            subject_enum = schemas.Subject(subject_value.lower())
+        except ValueError as exc:
+            raise click.ClickException(f"Unsupported subject: {subject_value}") from exc
+    else:
+        subject_enum = None
+    topics = payload.get("topics") or []
+    if isinstance(topics, str):
+        topics = [topics]
+    difficulty_min = payload.get("difficulty_min")
+    difficulty_max = payload.get("difficulty_max")
+    if difficulty_min is not None:
+        difficulty_min = int(difficulty_min)
+    if difficulty_max is not None:
+        difficulty_max = int(difficulty_max)
+
+    with session_scope() as session:
+        repo = repository.ProblemRepository(session)
+        records = repo.list_problems(
+            subject=subject_enum,
+            topics=topics,
+            difficulty_min=difficulty_min,
+            difficulty_max=difficulty_max,
+            limit=limit,
+        )
+
+    return [
+        {
+            "problem_id": record.problem_id,
+            "subject": record.metadata.subject.value,
+            "chapter": record.metadata.chapter,
+            "topics": record.metadata.topics,
+            "difficulty": record.metadata.difficulty,
+            "problem_text": record.original_form.problem_text,
+            "type": record.original_form.type.value,
+        }
+        for record in records
+    ]
+
+
+def _tool_generate_derived(payload: dict) -> dict:
+    problem_id = payload.get("problem_id")
+    to_type = payload.get("to_type")
+    if not problem_id or not to_type:
+        raise click.ClickException("problem_id and to_type are required")
+
+    derived_type = schemas.ProblemFormType(to_type)
+    use_llm = payload.get("use_llm", True)
+    model = payload.get("model", "gpt-5.1-mini")
+    status = schemas.DerivedProblemStatus.ACCEPTED if payload.get("review") else schemas.DerivedProblemStatus.DRAFT
+    prompt_version = payload.get("prompt_version")
+    review_notes = payload.get("review_notes")
+
+    token_usage: dict[str, int] = {}
+
+    if not use_llm or payload.get("payload") is not None:
+        payload_data = payload.get("payload")
+        if payload_data is None:
+            raise click.ClickException("payload object must be provided when use_llm is false")
+
+        derived_payload = schemas.DerivedProblemPayload.model_validate(payload_data)
+
+        with session_scope() as session:
+            repo = repository.ProblemRepository(session)
+            version = repo.next_derived_version(problem_id, derived_type)
+            derived_record = schemas.DerivedProblemRecord(
+                derived_type=derived_type,
+                status=status,
+                version=version,
+                prompt_version=prompt_version,
+                payload=derived_payload,
+                review_notes=review_notes,
+            )
+            repo.add_derived_problem(problem_id, derived_record)
+        return {"status": "ok", "version": version, "token_usage": token_usage}
+
+    generator = DerivedGenerator(model=model)
+    try:
+        result = generator.generate(
+            problem_id,
+            derived_type,
+            status=status,
+            prompt_version=prompt_version,
+            review_notes=review_notes,
+        )
+    except DerivedProblemError as exc:
+        raise click.ClickException(str(exc)) from exc
+
+    token_usage = result.usage
+    return {
+        "status": "ok",
+        "version": result.version,
+        "token_usage": token_usage,
+    }
+
+
+def _render_latex_document(problems: list[schemas.ProblemRecord]) -> str:
+    body_lines = ["\\begin{enumerate}"]
+    for record in problems:
+        body_lines.append(record.original_form.problem_text.strip())
+    body_lines.append("\\end{enumerate}")
+    body = "\n".join(body_lines)
+    return (
+        "\\documentclass{article}\n"
+        "\\usepackage{enumitem}\n"
+        "\\begin{document}\n"
+        f"{body}\n"
+        "\\end{document}\n"
+    )
+
+
+def _tool_create_dpp(payload: dict) -> dict:
+    topics = payload.get("topics") or []
+    count = payload.get("count")
+    output_path = payload.get("output")
+    if not topics or count is None or output_path is None:
+        raise click.ClickException("topics, count, and output are required")
+
+    difficulty_max = payload.get("difficulty_max")
+    format_value = payload.get("format", "latex").lower()
+
+    with session_scope() as session:
+        repo = repository.ProblemRepository(session)
+        problems = repo.list_problems(
+            topics=topics,
+            difficulty_max=difficulty_max,
+            limit=count,
+        )
+
+    if not problems:
+        return {"status": "empty", "output_path": None}
+
+    output = Path(output_path)
+    output.parent.mkdir(parents=True, exist_ok=True)
+
+    if format_value == "latex":
+        content = _render_latex_document(problems)
+        output.write_text(content)
+    elif format_value == "json":
+        data = [
+            {
+                "problem_id": record.problem_id,
+                "problem_text": record.original_form.problem_text,
+                "chapter": record.metadata.chapter,
+                "topics": record.metadata.topics,
+            }
+            for record in problems
+        ]
+        output.write_text(json.dumps(data, indent=2))
+    elif format_value == "pdf":
+        raise click.ClickException("PDF output not yet implemented; choose latex or json")
+    else:
+        raise click.ClickException(f"Unsupported format: {format_value}")
+
+    return {"status": "ok", "output_path": str(output)}
+
+
+def _tool_review_problem(payload: dict) -> dict:
+    problem_id = payload.get("problem_id")
+    decision = payload.get("decision")
+    target = (payload.get("target") or "derived").lower()
+    derived_type_value = payload.get("derived_type") or payload.get("to_type")
+    version_value = payload.get("version")
+
+    if not problem_id or not decision:
+        raise click.ClickException("problem_id and decision are required")
+    if target != "derived":
+        raise click.ClickException("Only derived target is supported")
+    if not derived_type_value:
+        raise click.ClickException("derived_type is required for review")
+
+    derived_type = schemas.ProblemFormType(derived_type_value)
+    decision_lower = decision.lower()
+    if decision_lower not in {"accept", "reject"}:
+        raise click.ClickException("decision must be 'accept' or 'reject'")
+
+    status = (
+        schemas.DerivedProblemStatus.ACCEPTED
+        if decision_lower == "accept"
+        else schemas.DerivedProblemStatus.REJECTED
+    )
+
+    with session_scope() as session:
+        repo = repository.ProblemRepository(session)
+        updated_version = repo.update_derived_status(problem_id, derived_type, status, version_value)
+
+    return {"status": "ok", "updated_version": updated_version}
+
+
+@cli.command("tool")
+@click.argument("tool_name")
+@click.option("--input", "input_file", type=click.File("r"), default="-")
+def tool_command(tool_name: str, input_file) -> None:
+    """Run a manifest-defined tool with JSON input/outputs."""
+    try:
+        payload = json.load(input_file)
+    except json.JSONDecodeError as exc:
+        raise click.ClickException(f"Invalid JSON input: {exc}") from exc
+
+    name = tool_name.lower()
+    if name == "get_problems":
+        result = _tool_get_problems(payload)
+    elif name == "generate_derived":
+        result = _tool_generate_derived(payload)
+    elif name == "create_dpp":
+        result = _tool_create_dpp(payload)
+    elif name == "review_problem":
+        result = _tool_review_problem(payload)
+    else:
+        raise click.ClickException(f"Unknown tool: {tool_name}")
+
+    click.echo(json.dumps(result, indent=2))
