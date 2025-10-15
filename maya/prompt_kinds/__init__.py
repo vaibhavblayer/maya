@@ -20,6 +20,12 @@ from . import (
     variant_context,
     variant_numerical_context,
     variant_conceptual_calculus,
+    derived_mcq_single,
+    derived_mcq_multi,
+    derived_integer,
+    derived_assertion_reason,
+    derived_match,
+    derived_subjective,
 )
 
 PROMPT_BY_TYPE = {
@@ -55,4 +61,10 @@ __all__ = [
     "variant_context",
     "variant_numerical_context",
     "variant_conceptual_calculus",
+    "derived_mcq_single",
+    "derived_mcq_multi",
+    "derived_integer",
+    "derived_assertion_reason",
+    "derived_match",
+    "derived_subjective",
 ]

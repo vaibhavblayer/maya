@@ -9,8 +9,16 @@ from typing import Optional
 
 import click
 
+from maya.ai_tools import DerivedGenerator
+from maya.ai_tools.derived import DerivedProblemError
 from maya.core import repository, schemas
-from maya.core.db import configure_engine, get_database_path, init_db, reset_engine, session_scope
+from maya.core.db import (
+    configure_engine,
+    get_database_path,
+    init_db,
+    reset_engine,
+    session_scope,
+)
 
 SUBJECT_PREFIX = {
     schemas.Subject.PHYSICS: "phy",
@@ -161,7 +169,7 @@ def generate() -> None:
 @click.option(
     "--payload-file",
     type=click.Path(exists=True, dir_okay=False, path_type=Path),
-    required=True,
+    required=False,
     help="JSON file containing the derived problem payload.",
 )
 @click.option(
@@ -191,10 +199,21 @@ def generate() -> None:
     is_flag=True,
     help="Reload the database engine before generating the derived problem.",
 )
+@click.option(
+    "--use-llm/--no-llm",
+    default=False,
+    help="Generate the payload via LLM instead of providing a JSON file.",
+)
+@click.option(
+    "--model",
+    default="gpt-5.1-mini",
+    show_default=True,
+    help="OpenAI model to use when --use-llm is enabled.",
+)
 def generate_derived(
     problem_id: str,
     to_type: str,
-    payload_file: Path,
+    payload_file: Optional[Path],
     prompt_version: Optional[str],
     status: str,
     version: Optional[int],
@@ -203,10 +222,47 @@ def generate_derived(
     thumbnail_path: Optional[str],
     review_notes: Optional[str],
     reset_engine_flag: bool,
+    use_llm: bool,
+    model: str,
 ) -> None:
     """Record a derived problem payload for an existing canonical problem."""
     _ensure_engine(reset_engine_flag)
     init_db()
+
+    try:
+        derived_type = schemas.ProblemFormType(to_type)
+        status_enum = schemas.DerivedProblemStatus(status)
+    except ValueError as exc:
+        raise click.BadParameter(str(exc)) from exc
+
+    if use_llm:
+        if payload_file is not None:
+            raise click.UsageError("Specify either --payload-file or --use-llm, not both.")
+        generator = DerivedGenerator(model=model)
+        try:
+            result = generator.generate(
+                problem_id,
+                derived_type,
+                status=status_enum,
+                prompt_version=prompt_version,
+                review_notes=review_notes,
+            )
+        except DerivedProblemError as exc:
+            raise click.ClickException(str(exc)) from exc
+        version = result.version
+        click.secho(
+            f"Derived problem generated via LLM for {problem_id} type={derived_type.value} version={version}",
+            fg="green",
+        )
+        click.echo(
+            f"Token usage: input={result.usage.get('input_tokens', 0)}, "
+            f"output={result.usage.get('output_tokens', 0)}, "
+            f"total={result.usage.get('total_tokens', 0)}",
+        )
+        return
+
+    if payload_file is None:
+        raise click.UsageError("Provide --payload-file or enable --use-llm.")
 
     try:
         payload_data = json.loads(payload_file.read_text())
@@ -214,8 +270,6 @@ def generate_derived(
         raise click.BadParameter(f"Invalid JSON in {payload_file}: {exc}") from exc
 
     payload = schemas.DerivedProblemPayload.model_validate(payload_data)
-    derived_type = schemas.ProblemFormType(to_type)
-    status_enum = schemas.DerivedProblemStatus(status)
 
     with session_scope() as session:
         repo = repository.ProblemRepository(session)

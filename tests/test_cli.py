@@ -5,6 +5,7 @@ from click.testing import CliRunner
 from maya.cli.main import cli
 from maya.core import repository, schemas
 from maya.core.db import reset_engine, session_scope
+from maya.ai_tools import derived
 
 
 def test_init_db_command_creates_database(tmp_path, monkeypatch):
@@ -104,3 +105,98 @@ def test_add_and_generate_derived_cli(tmp_path, monkeypatch):
     assert saved.derived.mcq_single is not None
     assert saved.derived.mcq_single.payload.stem == "Derived stem"
     assert saved.derived.mcq_single.status == schemas.DerivedProblemStatus.ACCEPTED
+
+
+def test_generate_derived_cli_with_llm(monkeypatch, tmp_path):
+    db_path = tmp_path / "problems.db"
+    monkeypatch.setenv("DPP_DB_PATH", str(db_path))
+
+    runner = CliRunner()
+    problem_file = tmp_path / "problem.tex"
+    problem_file.write_text("Original problem text")
+
+    add_result = runner.invoke(
+        cli,
+        [
+            "add",
+            "--subject",
+            "physics",
+            "--file",
+            str(problem_file),
+            "--problem-id",
+            "phy_llm",
+            "--reset-engine",
+        ],
+    )
+    assert add_result.exit_code == 0
+
+    class DummyGenerator:
+        def __init__(self, model: str) -> None:  # noqa: ANN001
+            self.model = model
+
+        def generate(self, problem_id, derived_type, **kwargs):  # noqa: ANN001
+            with session_scope() as session:
+                repo = repository.ProblemRepository(session)
+                version = repo.next_derived_version(problem_id, derived_type)
+                status_value = kwargs.get("status", schemas.DerivedProblemStatus.DRAFT)
+                if isinstance(status_value, str):
+                    status_value = schemas.DerivedProblemStatus(status_value)
+                record = schemas.DerivedProblemRecord(
+                    derived_type=derived_type,
+                    status=status_value,
+                    version=version,
+                    prompt_version=kwargs.get("prompt_version"),
+                    payload=schemas.DerivedProblemPayload.model_validate(
+                        {
+                            "stem": "Derived stem",
+                            "options": {"A": "1", "B": "2", "C": "3", "D": "4"},
+                            "answer": "A",
+                            "solution": "Solution",
+                        }
+                    ),
+                    review_notes=kwargs.get("review_notes"),
+                )
+                repo.add_derived_problem(problem_id, record)
+
+            return derived.GenerationResult(
+                problem_id=problem_id,
+                derived_type=derived_type,
+                version=version,
+                payload={
+                    "question_text": "Derived question",
+                    "options": {"A": "1", "B": "2", "C": "3", "D": "4"},
+                    "correct_answer": "A",
+                    "solution": "Solution",
+                    "rationale": "Because",
+                },
+                status=status_value,
+                usage={"input_tokens": 10, "output_tokens": 5, "total_tokens": 15},
+            )
+
+    monkeypatch.setattr("maya.cli.main.DerivedGenerator", DummyGenerator)
+
+    result = runner.invoke(
+        cli,
+        [
+            "generate",
+            "derived",
+            "phy_llm",
+            "--to",
+            "mcq_single",
+            "--use-llm",
+            "--model",
+            "gpt-test",
+            "--reset-engine",
+        ],
+    )
+
+    assert result.exit_code == 0
+    assert "generated via LLM" in result.output
+
+    reset_engine()
+    with session_scope() as session:
+        repo = repository.ProblemRepository(session)
+        stored = repo.get_problem("phy_llm")
+
+    assert stored.derived.mcq_single is not None
+    assert stored.derived.mcq_single.version == 1
