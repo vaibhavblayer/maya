@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Iterable, Optional
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import NoResultFound
 from sqlalchemy.orm import Session
 
@@ -128,6 +128,20 @@ class ProblemRepository:
         )
         problem.alternate_solutions.append(alt)
         return alt
+
+    def next_derived_version(
+        self, problem_id: str, derived_type: schemas.ProblemFormType
+    ) -> int:
+        """Return the next version number for a derived type of a problem."""
+        stmt = (
+            select(func.max(models.DerivedProblem.version))
+            .where(models.DerivedProblem.problem_id == problem_id)
+            .where(models.DerivedProblem.derived_type == derived_type.value)
+        )
+        current = self._session.execute(stmt).scalar()
+        if current is None:
+            return 1
+        return current + 1
 
 
 # ------------------------------------------------------------------------------
