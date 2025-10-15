@@ -405,7 +405,14 @@ def _load_payload_from_transcriber(
 @click.option("--difficulty", type=int, help="Override difficulty (integer scale).")
 @click.option("--exam-tag", "exam_tags", multiple=True, help="Exam tags to store (repeat option).")
 @click.option("--use-classifier/--no-classifier", default=True, help="Classify images to infer metadata.")
-@click.option("--classifier-model", type=str, default="gpt-4o-mini", show_default=True, help="Model to use for image classification.")
+@click.option("--classifier-model", type=str, default="gpt-5", show_default=True, help="Model to use for image classification.")
+@click.option(
+    "--classifier-effort",
+    type=click.Choice(["low", "medium", "high", "none"], case_sensitive=False),
+    default="medium",
+    show_default=True,
+    help="Reasoning effort for the classifier (set to 'none' if the model does not support reasoning).",
+)
 @click.option("--llm-transcribe/--no-llm-transcribe", default=False, help="Use LLM to transcribe image into LaTeX when tex is missing.")
 @click.option("--transcribe-model", type=str, default="gpt-4o-mini", show_default=True, help="Model used for image transcription.")
 @click.option("--reset-engine", "reset_engine_flag", is_flag=True, help="Reload database engine before ingestion.")
@@ -449,6 +456,7 @@ def ingest(
     exam_tags: tuple[str, ...],
     use_classifier: bool,
     classifier_model: str,
+    classifier_effort: str,
     llm_transcribe: bool,
     transcribe_model: str,
     reset_engine_flag: bool,
@@ -523,14 +531,32 @@ def ingest(
 
             classification = {}
             if use_classifier and image_path and image_path.exists():
+                effort_value = None if classifier_effort.lower() == "none" else classifier_effort.lower()
                 try:
                     classification, _usage = classify_image(
                         str(image_path),
                         model=classifier_model,
                         allowed_types=list(TYPE_MAP.keys()),
+                        reasoning_effort=effort_value,
                     )
                 except Exception as exc:  # noqa: BLE001
-                    click.secho(f"[warn] Classification failed for {image_path}: {exc}", fg="yellow")
+                    message = str(exc).lower()
+                    if effort_value and ("reasoning" in message and "effort" in message or "unsupported_parameter" in message):
+                        click.secho(
+                            f"[warn] Classifier model does not support reasoning effort '{effort_value}'. Retrying without reasoning.",
+                            fg="yellow",
+                        )
+                        try:
+                            classification, _usage = classify_image(
+                                str(image_path),
+                                model=classifier_model,
+                                allowed_types=list(TYPE_MAP.keys()),
+                                reasoning_effort=None,
+                            )
+                        except Exception as exc2:  # noqa: BLE001
+                            click.secho(f"[warn] Classification failed for {image_path}: {exc2}", fg="yellow")
+                    else:
+                        click.secho(f"[warn] Classification failed for {image_path}: {exc}", fg="yellow")
 
             final_subject = subject or metadata.get("subject") or classification.get("subject")
             subject_enum = _map_subject(final_subject)
