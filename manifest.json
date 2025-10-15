@@ -24,13 +24,17 @@
     },
     {
       "name": "generate_derived",
-      "description": "Generate a derived version (e.g., MCQ, integer) of a canonical problem using GPT-5-Codex.",
+      "description": "Generate a derived version (e.g., MCQ, integer) of a canonical problem. Can either supply JSON payload or ask Maya to call the LLM.",
       "input_schema": {
         "type": "object",
         "properties": {
           "problem_id": {"type": "string"},
           "to_type": {"type": "string", "enum": ["mcq_single", "mcq_multi", "integer_type", "subjective_type", "match_type", "assertion_reason"]},
-          "review": {"type": "boolean", "default": false}
+          "use_llm": {"type": "boolean", "default": true},
+          "model": {"type": "string", "default": "gpt-5.1-mini"},
+          "payload": {"type": "object", "description": "Optional JSON payload to store instead of invoking the LLM."},
+          "prompt_version": {"type": "string"},
+          "review_notes": {"type": "string"}
         },
         "required": ["problem_id", "to_type"]
       },
@@ -39,7 +43,14 @@
         "properties": {
           "status": {"type": "string"},
           "version": {"type": "integer"},
-          "pdf_path": {"type": "string"}
+          "token_usage": {
+            "type": "object",
+            "properties": {
+              "input_tokens": {"type": "integer"},
+              "output_tokens": {"type": "integer"},
+              "total_tokens": {"type": "integer"}
+            }
+          }
         }
       }
     },

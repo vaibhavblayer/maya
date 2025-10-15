@@ -2,6 +2,8 @@ import json
 
 from click.testing import CliRunner
 
+from pathlib import Path
+
 from maya.cli.main import cli
 from maya.core import repository, schemas
 from maya.core.db import reset_engine, session_scope
@@ -200,3 +202,100 @@ def test_generate_derived_cli_with_llm(monkeypatch, tmp_path):
 
     assert stored.derived.mcq_single is not None
     assert stored.derived.mcq_single.version == 1
+
+
+def test_ingest_with_tex_only(tmp_path, monkeypatch):
+    db_path = tmp_path / "problems.db"
+    monkeypatch.setenv("DPP_DB_PATH", str(db_path))
+
+    tex_file = tmp_path / "problem_1.tex"
+    tex_file.write_text(
+        "% chapter: Rotational Motion\n"
+        "% topics: ['Moment of inertia']\n"
+        "% type: mcq_sc\n"
+        "\\item Sample problem text\n"
+    )
+
+    runner = CliRunner()
+    result = runner.invoke(
+        cli,
+        [
+            "ingest",
+            "--tex",
+            str(tex_file),
+            "--subject",
+            "physics",
+            "--id-template",
+            "phy_ingest_tex",
+            "--reset-engine",
+        ],
+    )
+
+    assert result.exit_code == 0
+    reset_engine()
+    with session_scope() as session:
+        repo = repository.ProblemRepository(session)
+        stored = repo.get_problem("phy_ingest_tex")
+
+    assert stored.metadata.chapter == "Rotational Motion"
+    assert stored.metadata.topics == ["Moment of inertia"]
+    assert stored.original_form.type == schemas.ProblemFormType.MCQ_SINGLE
+
+
+def test_ingest_with_image_only_uses_llm_transcriber(tmp_path, monkeypatch):
+    db_path = tmp_path / "problems.db"
+    monkeypatch.setenv("DPP_DB_PATH", str(db_path))
+
+    image_path = tmp_path / "Problem_1.png"
+    image_path.write_bytes(b"fake")
+
+    def fake_classify(path: str, model: str, allowed_types: list[str]):  # noqa: ANN001
+        return (
+            {
+                "type": "mcq_sc",
+                "subject": "Physics",
+                "chapter": "Rotational Motion",
+                "topics": ["Moment of inertia"],
+                "difficulty": "Medium",
+            },
+            {"total_tokens": 0},
+        )
+
+    class DummyTranscriber:
+        def __init__(self, model: str) -> None:  # noqa: ANN001
+            self.model = model
+
+        def transcribe(self, image: Path, derived_type):  # noqa: ANN001
+            return {
+                "problem_text": "\\item Transcribed problem",
+                "solution_text": None,
+                "type": "mcq_sc",
+            }
+
+    monkeypatch.setattr("maya.cli.main.classify_image", fake_classify)
+    monkeypatch.setattr("maya.cli.main.ImageTranscriber", DummyTranscriber)
+
+    runner = CliRunner()
+    result = runner.invoke(
+        cli,
+        [
+            "ingest",
+            "--image",
+            str(image_path),
+            "--subject",
+            "physics",
+            "--id-template",
+            "phy_ingest_image",
+            "--llm-transcribe",
+            "--reset-engine",
+        ],
+    )
+
+    assert result.exit_code == 0
+    reset_engine()
+    with session_scope() as session:
+        repo = repository.ProblemRepository(session)
+        stored = repo.get_problem("phy_ingest_image")
+
+    assert stored.metadata.chapter == "Rotational Motion"
+    assert stored.original_form.problem_text.startswith("\\item Transcribed problem")

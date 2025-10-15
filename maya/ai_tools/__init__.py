@@ -3,5 +3,6 @@
 from __future__ import annotations
 
 from .derived import DerivedGenerator
+from .transcribe import ImageTranscriber
 
-__all__ = ["DerivedGenerator"]
+__all__ = ["DerivedGenerator", "ImageTranscriber"]

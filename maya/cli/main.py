@@ -11,6 +11,7 @@ import click
 
 from maya.ai_tools import DerivedGenerator
 from maya.ai_tools.derived import DerivedProblemError
+from maya.ai_tools.transcribe import ImageTranscriber
 from maya.core import repository, schemas
 from maya.core.db import (
     configure_engine,
@@ -19,6 +20,10 @@ from maya.core.db import (
     reset_engine,
     session_scope,
 )
+from maya.llm.classify import classify_image
+from maya.core import models
+
+import ast
 
 SUBJECT_PREFIX = {
     schemas.Subject.PHYSICS: "phy",
@@ -292,3 +297,279 @@ def generate_derived(
         f"Derived problem recorded for {problem_id} type={derived_type.value} version={version}",
         fg="green",
     )
+
+
+def _render_template(template: Optional[str], index: Optional[int], padding: int = 1) -> Optional[Path]:
+    if template is None:
+        return None
+    template = str(template)
+    if "{n" in template:
+        if index is None:
+            raise click.UsageError("Range is required when template contains {n}")
+        formatted = str(index).zfill(padding)
+        return Path(template.format(n=formatted))
+    return Path(template)
+
+
+def _parse_tex_metadata(tex_content: str) -> dict:
+    metadata: dict = {}
+    lines = tex_content.splitlines()
+    for line in lines:
+        if not line.startswith("%"):
+            break
+        try:
+            key, value = line[1:].split(":", 1)
+        except ValueError:
+            continue
+        key = key.strip().lower().replace(" ", "_")
+        value = value.strip()
+        if key in {"topics", "tags"}:
+            try:
+                parsed = ast.literal_eval(value)
+                if isinstance(parsed, (list, tuple)):
+                    metadata[key] = [str(v).strip() for v in parsed]
+                    continue
+            except Exception:
+                pass
+            metadata[key] = [v.strip() for v in value.split(",") if v.strip()]
+        else:
+            metadata[key] = value
+    return metadata
+
+
+TYPE_MAP = {
+    "mcq_sc": schemas.ProblemFormType.MCQ_SINGLE,
+    "mcq_single": schemas.ProblemFormType.MCQ_SINGLE,
+    "mcq": schemas.ProblemFormType.MCQ_SINGLE,
+    "mcq_multi": schemas.ProblemFormType.MCQ_MULTI,
+    "mcq_mc": schemas.ProblemFormType.MCQ_MULTI,
+    "integer": schemas.ProblemFormType.INTEGER,
+    "integer_type": schemas.ProblemFormType.INTEGER,
+    "subjective": schemas.ProblemFormType.SUBJECTIVE_TYPE,
+    "subjective_type": schemas.ProblemFormType.SUBJECTIVE_TYPE,
+    "match": schemas.ProblemFormType.MATCH_TYPE,
+    "match_type": schemas.ProblemFormType.MATCH_TYPE,
+    "assertion_reason": schemas.ProblemFormType.ASSERTION_REASON,
+}
+
+DIFFICULTY_MAP = {"easy": 1, "medium": 2, "hard": 3}
+
+
+def _map_problem_type(type_str: Optional[str]) -> schemas.ProblemFormType:
+    if type_str:
+        key = type_str.strip().lower()
+        if key in TYPE_MAP:
+            return TYPE_MAP[key]
+    return schemas.ProblemFormType.SUBJECTIVE
+
+
+def _map_subject(subject_str: Optional[str], fallback: Optional[str] = None) -> schemas.Subject:
+    value = (subject_str or fallback or "").strip().lower()
+    if not value:
+        raise ValueError("Subject is required for ingestion.")
+    for subject in schemas.Subject:
+        if subject.value == value:
+            return subject
+    raise ValueError(f"Unsupported subject: {subject_str or fallback}")
+
+
+def _map_difficulty(diff_str: Optional[str], fallback: Optional[int] = None) -> Optional[int]:
+    if diff_str:
+        return DIFFICULTY_MAP.get(diff_str.strip().lower(), fallback)
+    return fallback
+
+
+def _load_payload_from_transcriber(
+    transcriber: ImageTranscriber,
+    image_path: Path,
+    derived_type: schemas.ProblemFormType,
+) -> dict:
+    output = transcriber.transcribe(image_path, derived_type)
+    if "problem_text" not in output:
+        raise DerivedProblemError("Transcriber response missing problem_text")
+    return output
+
+
+@cli.command("ingest")
+@click.option("--image-template", type=str, help="Template for image paths, e.g. 'images/Problem_{n}.png'.")
+@click.option("--tex-template", type=str, help="Template for LaTeX paths, e.g. 'src/src_tex/problem_{n}.tex'.")
+@click.option("--image", "image_paths", multiple=True, type=click.Path(path_type=Path), help="Specific image file(s).")
+@click.option("--tex", "tex_paths", multiple=True, type=click.Path(path_type=Path), help="Specific LaTeX file(s).")
+@click.option("--range", nargs=2, type=int, help="Inclusive range for template expansion, e.g. --range 1 5.")
+@click.option("--padding", type=int, default=1, show_default=True, help="Zero padding for template index.")
+@click.option("--id-template", type=str, help="Template for problem_id, e.g. 'phy_rotation_{n}'.")
+@click.option("--subject", type=str, help="Override subject if classification unavailable.")
+@click.option("--chapter", type=str, help="Override chapter.")
+@click.option("--topic", "topics_override", multiple=True, help="Override topics (repeat option).")
+@click.option("--tag", "tags_override", multiple=True, help="Tags to attach (repeat option).")
+@click.option("--difficulty", type=int, help="Override difficulty (integer scale).")
+@click.option("--exam-tag", "exam_tags", multiple=True, help="Exam tags to store (repeat option).")
+@click.option("--use-classifier/--no-classifier", default=True, help="Classify images to infer metadata.")
+@click.option("--classifier-model", type=str, default="gpt-4o-mini", show_default=True, help="Model to use for image classification.")
+@click.option("--llm-transcribe/--no-llm-transcribe", default=False, help="Use LLM to transcribe image into LaTeX when tex is missing.")
+@click.option("--transcribe-model", type=str, default="gpt-4o-mini", show_default=True, help="Model used for image transcription.")
+@click.option("--reset-engine", "reset_engine_flag", is_flag=True, help="Reload database engine before ingestion.")
+def ingest(
+    image_template: Optional[str],
+    tex_template: Optional[str],
+    image_paths: tuple[Path, ...],
+    tex_paths: tuple[Path, ...],
+    range: Optional[tuple[int, int]],
+    padding: int,
+    id_template: Optional[str],
+    subject: Optional[str],
+    chapter: Optional[str],
+    topics_override: tuple[str, ...],
+    tags_override: tuple[str, ...],
+    difficulty: Optional[int],
+    exam_tags: tuple[str, ...],
+    use_classifier: bool,
+    classifier_model: str,
+    llm_transcribe: bool,
+    transcribe_model: str,
+    reset_engine_flag: bool,
+) -> None:
+    """Bulk ingest problems from images/tex files."""
+    _ensure_engine(reset_engine_flag)
+    init_db()
+
+    indices: list[Optional[int]] = []
+    if range:
+        start, end = range
+        if start > end:
+            raise click.BadParameter("Range start must be <= end.")
+        indices = list(range(start, end + 1))
+    elif image_template and "{n" in image_template or tex_template and "{n" in tex_template:
+        raise click.UsageError("Provide --range when templates contain {n}.")
+    else:
+        indices = [None]
+
+    if not image_paths and not tex_paths and not image_template and not tex_template:
+        raise click.UsageError("Provide image/tex paths or templates to ingest.")
+
+    transcriber = ImageTranscriber(model=transcribe_model) if llm_transcribe else None
+
+    successes = 0
+    failures = 0
+
+    for idx in indices:
+        expanded_images: list[Path] = []
+        expanded_tex: list[Path] = []
+
+        if idx is None:
+            expanded_images = list(image_paths)
+            expanded_tex = list(tex_paths)
+            if image_template and "{n" not in image_template:
+                expanded_images.append(Path(image_template))
+            if tex_template and "{n" not in tex_template:
+                expanded_tex.append(Path(tex_template))
+        else:
+            if image_template:
+                expanded_images.append(_render_template(image_template, idx, padding))
+            if tex_template:
+                expanded_tex.append(_render_template(tex_template, idx, padding))
+
+        bundle = list(set(expanded_images + expanded_tex))
+        if not bundle:
+            click.secho(f"[skip] No inputs resolved for index {idx}", fg="yellow")
+            continue
+
+        try:
+            tex_path = expanded_tex[0] if expanded_tex else None
+            image_path = expanded_images[0] if expanded_images else None
+
+            tex_content = tex_path.read_text() if tex_path and tex_path.exists() else None
+            if tex_path and not tex_path.exists():
+                click.secho(f"[warn] Missing tex file {tex_path}", fg="yellow")
+            if image_path and not image_path.exists():
+                click.secho(f"[warn] Missing image {image_path}", fg="yellow")
+
+            metadata = _parse_tex_metadata(tex_content) if tex_content else {}
+
+            classification = {}
+            if use_classifier and image_path and image_path.exists():
+                try:
+                    classification, _usage = classify_image(
+                        str(image_path),
+                        model=classifier_model,
+                        allowed_types=list(TYPE_MAP.keys()),
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    click.secho(f"[warn] Classification failed for {image_path}: {exc}", fg="yellow")
+
+            final_subject = subject or metadata.get("subject") or classification.get("subject")
+            subject_enum = _map_subject(final_subject)
+
+            chapter_value = chapter or metadata.get("chapter") or classification.get("chapter")
+            topics_value = list(topics_override) or metadata.get("topics") or classification.get("topics") or []
+            if isinstance(topics_value, str):
+                topics_value = [topics_value]
+
+            tags_value = list(tags_override) or metadata.get("tags", [])
+
+            difficulty_value = difficulty or metadata.get("difficulty") or classification.get("difficulty")
+            difficulty_int = _map_difficulty(difficulty_value)
+
+            type_value = metadata.get("type") or classification.get("type")
+            problem_type = _map_problem_type(type_value)
+
+            problem_text = tex_content
+            solution_text = None
+            if tex_content and "\\begin{solution}" in tex_content:
+                solution_text = tex_content.split("\\begin{solution}", 1)[1]
+
+            if not problem_text and transcriber and image_path and image_path.exists():
+                transcription = _load_payload_from_transcriber(transcriber, image_path, problem_type)
+                problem_text = transcription.get("problem_text")
+                solution_text = transcription.get("solution_text")
+                type_override = transcription.get("type")
+                if type_override:
+                    problem_type = _map_problem_type(type_override)
+
+            if not problem_text:
+                raise click.ClickException("Problem text unavailable; provide tex or enable --llm-transcribe.")
+
+            if id_template:
+                if "{n" in id_template:
+                    problem_id = id_template.format(n=str(idx).zfill(padding) if idx is not None else "")
+                else:
+                    problem_id = id_template
+            else:
+                prefix = SUBJECT_PREFIX.get(subject_enum, "prb")
+                problem_id = f"{prefix}_{uuid.uuid4()}"
+
+            record = schemas.ProblemRecord(
+                problem_id=problem_id,
+                original_form=schemas.OriginalProblemForm(
+                    type=problem_type,
+                    exam_tags=list(exam_tags),
+                    exam_type=metadata.get("exam_type"),
+                    problem_text=problem_text,
+                    solution_text=solution_text,
+                    created_by=metadata.get("created_by"),
+                ),
+                metadata=schemas.ProblemMetadata(
+                    subject=subject_enum,
+                    chapter=chapter_value,
+                    topics=topics_value,
+                    difficulty=difficulty_int,
+                    tags=tags_value,
+                ),
+                version=1,
+            )
+
+            with session_scope() as session:
+                existing = session.get(models.Problem, problem_id)
+                if existing:
+                    click.secho(f"[skip] Problem {problem_id} already exists; skipping.", fg="yellow")
+                    continue
+                repo = repository.ProblemRepository(session)
+                repo.create_problem(record)
+
+            successes += 1
+            click.secho(f"[ok] Ingested {problem_id}", fg="green")
+        except Exception as exc:  # noqa: BLE001
+            failures += 1
+            click.secho(f"[error] Failed ingest for index {idx}: {exc}", fg="red")
+
+    click.echo(f"Ingestion complete: {successes} succeeded, {failures} failed.")

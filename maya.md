@@ -93,7 +93,7 @@ These can be generated later using Codex prompts, reviewed, versioned, and commi
 
 ### Step 1 — Generation
 
-Maya loads the canonical problem, selects a transformation prompt (from `prompts/transformations/`), and calls GPT‑5‑Codex with deterministic parameters (temperature ≈ 0.0–0.2).
+Maya loads the canonical problem, selects a transformation prompt (from `maya/prompt_kinds/derived_*.py`), and calls GPT‑5‑Codex (or a local JSON payload) with deterministic parameters (temperature ≈ 0.0–0.2).  The orchestration happens in `maya/ai_tools/derived.py` which enforces strict JSON schemas before persisting results.
 
 ### Step 2 — Validation
 
@@ -173,7 +173,7 @@ Defines tools:
 
 * `get_problems` — fetch by filters (subject, topic, difficulty).
 * `create_dpp` — build DPP sets.
-* `generate_derived` — generate new derived questions.
+* `generate_derived` — generate new derived questions (either by passing a JSON payload or by invoking the LLM using the new orchestration stack).
 
 ### Example JSON
 
@@ -194,7 +194,7 @@ Adapters in `mcp_server/adapters.py` translate these to CLI subprocesses or dire
 
 ## Prompt Strategy (Codex)
 
-Prompts live in `prompts/transformations/`. Examples:
+Prompts live in `maya/prompt_kinds/`. Examples (all return structured JSON):
 
 ### 1. Subjective → MCQ
 
@@ -257,7 +257,9 @@ Output JSON:
 
 1. Ensure `.env` and Poetry env ready.
 2. Add base problem with `maya add`.
-3. Generate derived problems (MCQ, integer, etc.).
+3. Generate derived problems (MCQ, integer, etc.) using either:
+   * `maya generate derived <id> --to mcq_single --payload-file response.json`
+   * `maya generate derived <id> --to mcq_single --use-llm --model gpt-5.1-mini`
 4. Use `--review` to approve and commit.
 5. Assemble DPP with `maya create-dpp`.
 6. Expose via MCP for agentic automation.
