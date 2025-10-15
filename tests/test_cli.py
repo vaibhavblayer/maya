@@ -299,3 +299,87 @@ def test_ingest_with_image_only_uses_llm_transcriber(tmp_path, monkeypatch):
 
     assert stored.metadata.chapter == "Rotational Motion"
     assert stored.original_form.problem_text.startswith("\\item Transcribed problem")
+
+
+def test_ingest_generate_creates_derived(monkeypatch, tmp_path):
+    db_path = tmp_path / "problems.db"
+    monkeypatch.setenv("DPP_DB_PATH", str(db_path))
+
+    tex_file = tmp_path / "problem_2.tex"
+    tex_file.write_text(
+        "% chapter: Rotational Motion\n"
+        "% topics: ['Moment of inertia']\n"
+        "% type: subjective\n"
+        "\\item Sample derived generation problem\n"
+        "\\begin{solution}Solution text\\end{solution}\n"
+    )
+
+    generated_calls: list[tuple[str, schemas.ProblemFormType]] = []
+
+    class DummyGenerator:
+        def __init__(self, model: str) -> None:  # noqa: ANN001
+            self.model = model
+
+        def generate(self, problem_id, derived_type, **kwargs):  # noqa: ANN001
+            generated_calls.append((problem_id, derived_type))
+            with session_scope() as session:
+                repo = repository.ProblemRepository(session)
+                record = schemas.DerivedProblemRecord(
+                    derived_type=derived_type,
+                    status=schemas.DerivedProblemStatus.DRAFT,
+                    version=repo.next_derived_version(problem_id, derived_type),
+                    payload=schemas.DerivedProblemPayload.model_validate(
+                        {
+                            "stem": "Auto stem",
+                            "options": {"A": "1", "B": "2", "C": "3", "D": "4"},
+                            "answer": "A",
+                            "solution": "Auto solution",
+                        }
+                    ),
+                )
+                repo.add_derived_problem(problem_id, record)
+
+            return derived.GenerationResult(
+                problem_id=problem_id,
+                derived_type=derived_type,
+                version=1,
+                payload={
+                    "question_text": "Auto stem",
+                    "options": {"A": "1", "B": "2", "C": "3", "D": "4"},
+                    "correct_answer": "A",
+                    "solution": "Auto solution",
+                },
+                status=schemas.DerivedProblemStatus.DRAFT,
+                usage={"input_tokens": 0, "output_tokens": 0, "total_tokens": 0},
+            )
+
+    monkeypatch.setattr("maya.cli.main.DerivedGenerator", DummyGenerator)
+
+    runner = CliRunner()
+    result = runner.invoke(
+        cli,
+        [
+            "ingest",
+            "--tex",
+            str(tex_file),
+            "--subject",
+            "physics",
+            "--id-template",
+            "phy_auto",
+            "--generate",
+            "mcq_single",
+            "--generate-model",
+            "gpt-test",
+            "--reset-engine",
+        ],
+    )
+
+    assert result.exit_code == 0
+    assert generated_calls == [("phy_auto", schemas.ProblemFormType.MCQ_SINGLE)]
+
+    reset_engine()
+    with session_scope() as session:
+        repo = repository.ProblemRepository(session)
+        stored = repo.get_problem("phy_auto")
+
+    assert stored.derived.mcq_single is not None

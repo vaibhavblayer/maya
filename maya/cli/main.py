@@ -409,6 +409,30 @@ def _load_payload_from_transcriber(
 @click.option("--llm-transcribe/--no-llm-transcribe", default=False, help="Use LLM to transcribe image into LaTeX when tex is missing.")
 @click.option("--transcribe-model", type=str, default="gpt-4o-mini", show_default=True, help="Model used for image transcription.")
 @click.option("--reset-engine", "reset_engine_flag", is_flag=True, help="Reload database engine before ingestion.")
+@click.option(
+    "--generate",
+    "generate_types",
+    multiple=True,
+    type=click.Choice(
+        [
+            schemas.ProblemFormType.MCQ_SINGLE.value,
+            schemas.ProblemFormType.MCQ_MULTI.value,
+            schemas.ProblemFormType.INTEGER.value,
+            schemas.ProblemFormType.SUBJECTIVE_TYPE.value,
+            schemas.ProblemFormType.MATCH_TYPE.value,
+            schemas.ProblemFormType.ASSERTION_REASON.value,
+        ],
+        case_sensitive=False,
+    ),
+    help="Derived problem types to auto-generate after ingestion.",
+)
+@click.option(
+    "--generate-model",
+    type=str,
+    default="gpt-5.1-mini",
+    show_default=True,
+    help="LLM model to use when auto-generating derived problems.",
+)
 def ingest(
     image_template: Optional[str],
     tex_template: Optional[str],
@@ -428,6 +452,8 @@ def ingest(
     llm_transcribe: bool,
     transcribe_model: str,
     reset_engine_flag: bool,
+    generate_types: tuple[str, ...],
+    generate_model: str,
 ) -> None:
     """Bulk ingest problems from images/tex files."""
     _ensure_engine(reset_engine_flag)
@@ -448,6 +474,15 @@ def ingest(
         raise click.UsageError("Provide image/tex paths or templates to ingest.")
 
     transcriber = ImageTranscriber(model=transcribe_model) if llm_transcribe else None
+    generate_enums: list[schemas.ProblemFormType] = []
+    for dtype in generate_types:
+        try:
+            generate_enums.append(schemas.ProblemFormType(dtype.lower()))
+        except ValueError:
+            raise click.BadParameter(f"Unsupported derived type for --generate: {dtype}") from None
+    derived_generator: Optional[DerivedGenerator] = None
+    if generate_enums:
+        derived_generator = DerivedGenerator(model=generate_model)
 
     successes = 0
     failures = 0
@@ -568,6 +603,22 @@ def ingest(
 
             successes += 1
             click.secho(f"[ok] Ingested {problem_id}", fg="green")
+
+            if derived_generator and generate_enums:
+                for dtype in generate_enums:
+                    try:
+                        result = derived_generator.generate(problem_id, dtype)
+                        click.secho(
+                            f"    ↳ generated {dtype.value} v{result.version} "
+                            f"(tokens: {result.usage.get('total_tokens', 0)})",
+                            fg="cyan",
+                        )
+                    except Exception as exc:  # noqa: BLE001
+                        click.secho(
+                            f"[warn] Derived generation failed for {problem_id} ({dtype.value}): {exc}",
+                            fg="yellow",
+                        )
+                        continue
         except Exception as exc:  # noqa: BLE001
             failures += 1
             click.secho(f"[error] Failed ingest for index {idx}: {exc}", fg="red")
