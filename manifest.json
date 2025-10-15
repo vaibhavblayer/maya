@@ -1,0 +1,100 @@
+{
+  "name": "maya_mcp_server",
+  "version": "1.0.0",
+  "description": "MCP manifest for Maya CLI — AI-assisted question generation and management system.",
+  "tools": [
+    {
+      "name": "get_problems",
+      "description": "Fetch problems filtered by subject, topic, or difficulty.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "subject": {"type": "string"},
+          "topics": {"type": "array", "items": {"type": "string"}},
+          "difficulty_min": {"type": "number"},
+          "difficulty_max": {"type": "number"},
+          "limit": {"type": "integer", "default": 10}
+        },
+        "required": []
+      },
+      "output_schema": {
+        "type": "array",
+        "items": {"type": "object", "properties": {"problem_id": {"type": "string"}, "statement": {"type": "string"}}}
+      }
+    },
+    {
+      "name": "generate_derived",
+      "description": "Generate a derived version (e.g., MCQ, integer) of a canonical problem using GPT-5-Codex.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "problem_id": {"type": "string"},
+          "to_type": {"type": "string", "enum": ["mcq_single", "mcq_multi", "integer_type", "subjective_type", "match_type", "assertion_reason"]},
+          "review": {"type": "boolean", "default": false}
+        },
+        "required": ["problem_id", "to_type"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "status": {"type": "string"},
+          "version": {"type": "integer"},
+          "pdf_path": {"type": "string"}
+        }
+      }
+    },
+    {
+      "name": "create_dpp",
+      "description": "Create a Daily Practice Problem (DPP) set with selected filters.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "topics": {"type": "array", "items": {"type": "string"}},
+          "count": {"type": "integer"},
+          "difficulty_max": {"type": "integer"},
+          "format": {"type": "string", "enum": ["latex", "pdf", "json"], "default": "latex"},
+          "output": {"type": "string"}
+        },
+        "required": ["topics", "count"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "status": {"type": "string"},
+          "output_path": {"type": "string"}
+        }
+      }
+    },
+    {
+      "name": "review_problem",
+      "description": "Review a pending AI-generated problem version and accept or reject it.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "problem_id": {"type": "string"},
+          "target": {"type": "string", "enum": ["solution", "derived"]},
+          "version": {"type": "integer"},
+          "decision": {"type": "string", "enum": ["accept", "reject"]}
+        },
+        "required": ["problem_id", "decision"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "status": {"type": "string"},
+          "updated_version": {"type": "integer"}
+        }
+      }
+    }
+  ],
+  "entrypoint": {
+    "type": "cli",
+    "command": "maya"
+  },
+  "metadata": {
+    "author": "Vaibhav Blayer",
+    "license": "MIT",
+    "created": "2025-10-15",
+    "model": "gpt-5-codex"
+  }
+}

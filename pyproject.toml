@@ -1,0 +1,27 @@
+[project]
+name = "maya"
+version = "0.1.0"
+description = ""
+authors = [
+    {name = "vaibhavblayer",email = "vaibhavblayer@gmail.com"}
+]
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "sqlalchemy>=2.0",
+    "pydantic>=2.6",
+    "click>=8.1",
+]
+
+[project.optional-dependencies]
+test = [
+    "pytest>=8.0",
+]
+
+[tool.poetry.scripts]
+maya = "maya.cli.main:cli"
+
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"

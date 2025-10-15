@@ -1,0 +1,229 @@
+"""Repository layer for interacting with Maya database models."""
+
+from __future__ import annotations
+
+from typing import Iterable, Optional
+
+from sqlalchemy import select
+from sqlalchemy.exc import NoResultFound
+from sqlalchemy.orm import Session
+
+from maya.core import models, schemas
+
+
+class ProblemNotFoundError(Exception):
+    """Raised when a problem cannot be located in the database."""
+
+
+class ProblemRepository:
+    """High-level database operations for canonical and derived problems."""
+
+    def __init__(self, session: Session):
+        self._session = session
+
+    # ------------------------------------------------------------------
+    # Create operations
+    # ------------------------------------------------------------------
+    def create_problem(self, record: schemas.ProblemRecord) -> models.Problem:
+        """Persist a new canonical problem along with nested records."""
+        problem = models.Problem(
+            id=record.problem_id,
+            subject=record.metadata.subject.value,
+            chapter=record.metadata.chapter,
+            topics=record.metadata.topics,
+            difficulty=record.metadata.difficulty,
+            tags=record.metadata.tags,
+            concepts_used=record.concepts_used,
+            idea_used=record.idea_used,
+            version=record.version,
+        )
+
+        original_form = record.original_form
+        problem.original_form = models.ProblemOriginal(
+            form_type=original_form.type.value,
+            exam_tags=original_form.exam_tags,
+            exam_type=original_form.exam_type,
+            problem_text=original_form.problem_text,
+            options=original_form.options,
+            answer_raw=original_form.answer_raw,
+            solution_text=original_form.solution_text,
+            created_by=original_form.created_by,
+            created_at=original_form.created_at,
+        )
+
+        for derived in _iter_derived_records(record.derived):
+            problem.derived_problems.append(_to_derived_model(record.problem_id, derived))
+
+        for alt_solution in record.alternate_solutions:
+            problem.alternate_solutions.append(
+                models.AlternateSolution(
+                    solution_text=alt_solution.solution_text,
+                    created_by=alt_solution.created_by,
+                    created_at=alt_solution.created_at,
+                )
+            )
+
+        self._session.add(problem)
+        return problem
+
+    # ------------------------------------------------------------------
+    # Fetch operations
+    # ------------------------------------------------------------------
+    def get_problem(self, problem_id: str) -> schemas.ProblemRecord:
+        """Fetch a problem by ID, returning the canonical Pydantic record."""
+        stmt = select(models.Problem).where(models.Problem.id == problem_id)
+
+        try:
+            problem = self._session.execute(stmt).scalar_one()
+        except NoResultFound as exc:
+            raise ProblemNotFoundError(problem_id) from exc
+
+        return _to_problem_record(problem)
+
+    def list_problems(
+        self,
+        *,
+        subject: Optional[schemas.Subject] = None,
+        topics: Optional[Iterable[str]] = None,
+        difficulty_max: Optional[int] = None,
+    ) -> list[schemas.ProblemRecord]:
+        """Return problems filtered by optional criteria."""
+        stmt = select(models.Problem)
+        if subject:
+            stmt = stmt.where(models.Problem.subject == subject.value)
+        if difficulty_max is not None:
+            stmt = stmt.where(models.Problem.difficulty <= difficulty_max)
+        if topics:
+            for topic in topics:
+                stmt = stmt.where(models.Problem.topics.contains([topic]))
+
+        results = self._session.execute(stmt).scalars().all()
+        return [_to_problem_record(problem) for problem in results]
+
+    # ------------------------------------------------------------------
+    # Derived & alternate solution operations
+    # ------------------------------------------------------------------
+    def add_derived_problem(
+        self, problem_id: str, derived_record: schemas.DerivedProblemRecord
+    ) -> models.DerivedProblem:
+        problem = self._session.get(models.Problem, problem_id)
+        if not problem:
+            raise ProblemNotFoundError(problem_id)
+
+        derived = _to_derived_model(problem_id, derived_record)
+        problem.derived_problems.append(derived)
+        return derived
+
+    def add_alternate_solution(
+        self, problem_id: str, solution: schemas.AlternateSolution
+    ) -> models.AlternateSolution:
+        problem = self._session.get(models.Problem, problem_id)
+        if not problem:
+            raise ProblemNotFoundError(problem_id)
+
+        alt = models.AlternateSolution(
+            solution_text=solution.solution_text,
+            created_by=solution.created_by,
+            created_at=solution.created_at,
+        )
+        problem.alternate_solutions.append(alt)
+        return alt
+
+
+# ------------------------------------------------------------------------------
+# Conversion helpers
+# ------------------------------------------------------------------------------
+def _iter_derived_records(
+    collection: schemas.DerivedProblemCollection,
+) -> Iterable[schemas.DerivedProblemRecord]:
+    for attr in (
+        "mcq_single",
+        "mcq_multi",
+        "integer_type",
+        "assertion_reason",
+        "match_type",
+        "subjective_type",
+    ):
+        record = getattr(collection, attr, None)
+        if record is not None:
+            yield record
+
+
+def _to_derived_model(
+    problem_id: str, derived_record: schemas.DerivedProblemRecord
+) -> models.DerivedProblem:
+    return models.DerivedProblem(
+        problem_id=problem_id,
+        derived_type=derived_record.derived_type.value,
+        status=derived_record.status.value,
+        version=derived_record.version,
+        prompt_version=derived_record.prompt_version,
+        payload=derived_record.payload.model_dump(),
+        review_notes=derived_record.review_notes,
+        pdf_path=derived_record.pdf_path,
+        pdf_hash=derived_record.pdf_hash,
+        thumbnail_path=derived_record.thumbnail_path,
+    )
+
+
+def _to_problem_record(problem: models.Problem) -> schemas.ProblemRecord:
+    original = problem.original_form
+    derived_collection = schemas.DerivedProblemCollection()
+
+    for derived in problem.derived_problems:
+        record = schemas.DerivedProblemRecord(
+            derived_type=schemas.ProblemFormType(derived.derived_type),
+            status=schemas.DerivedProblemStatus(derived.status),
+            version=derived.version,
+            prompt_version=derived.prompt_version,
+            payload=schemas.DerivedProblemPayload.model_validate(derived.payload),
+            pdf_path=derived.pdf_path,
+            pdf_hash=derived.pdf_hash,
+            thumbnail_path=derived.thumbnail_path,
+            review_notes=derived.review_notes,
+        )
+        setattr(
+            derived_collection,
+            derived.derived_type,
+            record,
+        )
+
+    alternate_solutions = [
+        schemas.AlternateSolution(
+            solution_text=alt.solution_text,
+            created_by=alt.created_by,
+            created_at=alt.created_at,
+        )
+        for alt in problem.alternate_solutions
+    ]
+
+    return schemas.ProblemRecord(
+        problem_id=problem.id,
+        original_form=schemas.OriginalProblemForm(
+            type=schemas.ProblemFormType(original.form_type),
+            exam_tags=original.exam_tags,
+            exam_type=original.exam_type,
+            problem_text=original.problem_text,
+            options=original.options,
+            answer_raw=original.answer_raw,
+            solution_text=original.solution_text,
+            created_by=original.created_by,
+            created_at=original.created_at,
+        ),
+        metadata=schemas.ProblemMetadata(
+            subject=schemas.Subject(problem.subject),
+            chapter=problem.chapter,
+            topics=problem.topics or [],
+            difficulty=problem.difficulty,
+            tags=problem.tags or [],
+        ),
+        derived=derived_collection,
+        relations=schemas.RelationRecord(
+            variants_of=[variant.parent_problem_id for variant in problem.child_variants],
+            variant_children=[variant.child_problem_id for variant in problem.parent_variants],
+        ),
+        concepts_used=problem.concepts_used or [],
+        idea_used=problem.idea_used,
+        alternate_solutions=alternate_solutions,
+        version=problem.version,
+    )
