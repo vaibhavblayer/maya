@@ -3,7 +3,7 @@ from typing import Dict, List, Tuple
 from openai import OpenAI
 
 from .utils import make_data_url
-from ..agentic.curriculum import CURRICULUM, format_for_prompt
+from maya.agentic.curriculum import CURRICULUM, format_for_prompt
 
 
 def _extract_output_text(resp) -> str:
