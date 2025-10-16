@@ -144,3 +144,19 @@ class AlternateSolution(BaseModel):
 
 
 ProblemRecord.model_rebuild()
+
+
+class PrivilegedCommandRecord(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: Optional[int] = None
+    command_name: str
+    payload: Dict[str, Any] = Field(default_factory=dict)
+    status: str = "pending"
+    requested_by: Optional[str] = None
+    requested_at: Optional[datetime] = None
+    approved_by: Optional[str] = None
+    approved_at: Optional[datetime] = None
+    executed_at: Optional[datetime] = None
+    result_summary: Optional[str] = None
+    error_message: Optional[str] = None

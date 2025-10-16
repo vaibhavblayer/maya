@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Iterable, Optional
 
 from sqlalchemy import func, select
@@ -229,6 +230,72 @@ class ProblemRepository:
         derived.status = status.value
         self._session.add(derived)
         return derived.version
+
+    # Privileged command helpers -------------------------------------------------
+
+    def create_privileged_command(
+        self,
+        command: schemas.PrivilegedCommandRecord,
+    ) -> models.PrivilegedCommand:
+        record = models.PrivilegedCommand(
+            command_name=command.command_name,
+            payload=command.payload,
+            status=command.status,
+            requested_by=command.requested_by,
+        )
+        self._session.add(record)
+        self._session.flush()
+        return record
+
+    def list_privileged_commands(self, status: Optional[str] = None) -> list[models.PrivilegedCommand]:
+        stmt = select(models.PrivilegedCommand)
+        if status:
+            stmt = stmt.where(models.PrivilegedCommand.status == status)
+        stmt = stmt.order_by(models.PrivilegedCommand.requested_at.desc())
+        return self._session.execute(stmt).scalars().all()
+
+    def get_privileged_command(self, command_id: int) -> models.PrivilegedCommand:
+        cmd = self._session.get(models.PrivilegedCommand, command_id)
+        if not cmd:
+            raise ProblemNotFoundError(f"Privileged command {command_id} not found")
+        return cmd
+
+    def update_privileged_status(
+        self,
+        command_id: int,
+        status: str,
+        *,
+        actor: Optional[str] = None,
+        note: Optional[str] = None,
+    ) -> models.PrivilegedCommand:
+        cmd = self.get_privileged_command(command_id)
+        cmd.status = status
+        if status in {"approved", "rejected"}:
+            cmd.approved_by = actor
+            cmd.approved_at = datetime.now(timezone.utc)
+            if note:
+                cmd.result_summary = note
+        self._session.add(cmd)
+        return cmd
+
+    def mark_privileged_executed(
+        self,
+        command_id: int,
+        *,
+        result: Optional[str] = None,
+        error: Optional[str] = None,
+    ) -> models.PrivilegedCommand:
+        cmd = self.get_privileged_command(command_id)
+        cmd.executed_at = datetime.now(timezone.utc)
+        if result:
+            cmd.result_summary = result
+        if error:
+            cmd.error_message = error
+            cmd.status = "failed"
+        else:
+            cmd.status = "executed"
+        self._session.add(cmd)
+        return cmd
 
 
 # ------------------------------------------------------------------------------

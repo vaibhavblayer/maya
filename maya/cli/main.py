@@ -21,7 +21,7 @@ from maya.ai_tools import DerivedGenerator
 from maya.ai_tools.derived import DerivedProblemError
 from maya.ai_tools.openai_client import extract_output_text
 from maya.ai_tools.transcribe import ImageTranscriber
-from maya.core import repository, schemas
+from maya.core import models, repository, schemas
 from maya.core.repository import _to_problem_record
 from maya.core.db import (
     configure_engine,
@@ -156,7 +156,7 @@ def _display_problems(result: dict, mode: str = "table", columns: Optional[list[
             click.secho(f"(Only showing {len(rows)} of {total} problems)", fg="yellow")
         return
 
-    default_cols = ["problem_id", "subject", "chapter", "difficulty", "type", "topics_count"]
+    default_cols = ["problem_id", "subject", "chapter", "difficulty", "type", "topics_count", "topics_summary"]
     resolved_columns = _resolve_columns(columns, rows)
     if not resolved_columns:
         resolved_columns = default_cols
@@ -197,6 +197,24 @@ def _display_problems(result: dict, mode: str = "table", columns: Optional[list[
                 f"Showing {returned} of {total} problems. Refine your filters or use display='json' for complete export.",
                 fg="yellow",
             )
+
+
+def _privileged_rows(commands: list[models.PrivilegedCommand]) -> list[dict]:
+    rows = []
+    for cmd in commands:
+        rows.append(
+            {
+                "id": cmd.id,
+                "command": cmd.command_name,
+                "status": cmd.status,
+                "requested_by": cmd.requested_by,
+                "requested_at": cmd.requested_at.isoformat() if cmd.requested_at else None,
+                "approved_by": cmd.approved_by,
+                "approved_at": cmd.approved_at.isoformat() if cmd.approved_at else None,
+                "executed_at": cmd.executed_at.isoformat() if cmd.executed_at else None,
+            }
+        )
+    return rows
 
 
 def _ensure_engine(reset_engine_flag: bool) -> None:
@@ -494,11 +512,15 @@ def _parse_tex_metadata(tex_content: str) -> dict:
             try:
                 parsed = ast.literal_eval(value)
                 if isinstance(parsed, (list, tuple)):
-                    metadata[key] = [str(v).strip() for v in parsed]
+                    metadata[key] = [str(v).strip() for v in parsed if str(v).strip()]
                     continue
             except Exception:
                 pass
-            metadata[key] = [v.strip() for v in value.split(",") if v.strip()]
+            cleaned = value.strip()
+            if cleaned.startswith("[") and cleaned.endswith("]"):
+                cleaned = cleaned[1:-1]
+            items = [item.strip().strip("'\"") for item in cleaned.split(",")]
+            metadata[key] = [item for item in items if item]
         else:
             metadata[key] = value
     return metadata
@@ -875,22 +897,22 @@ def _tool_get_problems(payload: dict) -> dict:
         rows = []
         for problem in raw_records:
             record = _to_problem_record(problem)  # type: ignore[arg-type]
-        topics_list = record.metadata.topics
-        topics_summary = ", ".join(topics_list) if topics_list else ""
-        rows.append(
-            {
-                "problem_id": record.problem_id,
-                "subject": record.metadata.subject.value,
-                "chapter": record.metadata.chapter,
-                "topics": topics_list,
-                "topics_summary": topics_summary,
-                "topics_count": len(topics_list),
-                "difficulty": record.metadata.difficulty,
-                "problem_text": record.original_form.problem_text,
-                "type": record.original_form.type.value,
-                "created_at": (problem.created_at.isoformat() if problem.created_at else None),
-            }
-        )
+            topics_list = [str(t).strip("'\" ") for t in (record.metadata.topics or []) if str(t).strip()]
+            topics_summary = ", ".join(topics_list)
+            rows.append(
+                {
+                    "problem_id": record.problem_id,
+                    "subject": record.metadata.subject.value,
+                    "chapter": record.metadata.chapter,
+                    "topics": topics_list,
+                    "topics_summary": topics_summary,
+                    "topics_count": len(topics_list),
+                    "difficulty": record.metadata.difficulty,
+                    "problem_text": record.original_form.problem_text,
+                    "type": record.original_form.type.value,
+                    "created_at": (problem.created_at.isoformat() if problem.created_at else None),
+                }
+            )
 
     over_limit = total > len(rows)
     return {
@@ -956,6 +978,38 @@ def _tool_generate_derived(payload: dict) -> dict:
         "version": result.version,
         "token_usage": token_usage,
     }
+
+
+def _build_ingest_args(payload: dict) -> list[str]:
+    args = ["ingest"]
+    if payload.get("image"):
+        args.extend(["--image", payload["image"]])
+    if payload.get("tex"):
+        args.extend(["--tex", payload["tex"]])
+    if payload.get("subject"):
+        args.extend(["--subject", payload["subject"]])
+    if payload.get("chapter"):
+        args.extend(["--chapter", payload["chapter"]])
+    for topic in payload.get("topics", []) or []:
+        args.extend(["--topic", topic])
+    for tag in payload.get("tags", []) or []:
+        args.extend(["--tag", tag])
+    if payload.get("difficulty") is not None:
+        args.extend(["--difficulty", str(payload["difficulty"])])
+    if payload.get("id_template"):
+        args.extend(["--id-template", payload["id_template"]])
+    if payload.get("generate"):
+        for dtype in payload["generate"]:
+            args.extend(["--generate", dtype])
+    if payload.get("classifier_model"):
+        args.extend(["--classifier-model", payload["classifier_model"]])
+    if payload.get("classifier_effort"):
+        args.extend(["--classifier-effort", payload["classifier_effort"]])
+    if payload.get("llm_transcribe"):
+        args.append("--llm-transcribe")
+    if payload.get("transcribe_model"):
+        args.extend(["--transcribe-model", payload["transcribe_model"]])
+    return args
 
 
 def _render_latex_document(problems: list[schemas.ProblemRecord]) -> str:
@@ -1051,6 +1105,17 @@ def _tool_review_problem(payload: dict) -> dict:
     return {"status": "ok", "updated_version": updated_version}
 
 
+def _execute_privileged_command(command: models.PrivilegedCommand) -> str:
+    runner = CliRunner()
+    if command.command_name == "ingest":
+        args = _build_ingest_args(command.payload or {})
+        result = runner.invoke(cli, args, catch_exceptions=False)
+        if result.exit_code != 0:
+            raise click.ClickException(result.output.strip())
+        return result.output.strip()
+    raise click.ClickException(f"Unsupported privileged command: {command.command_name}")
+
+
 @cli.command(
     "chat",
     help=(
@@ -1071,8 +1136,8 @@ def chat(model: str, reset_engine_flag: bool) -> None:
     planner_prompt = (
         "You are Maya's planner. Convert the conversation into structured tool actions.\n"
         "Always return strict JSON like {\"tool\": <tool_name>, \"payload\": { ... }}.\n"
-        "Valid tools: get_problems, generate_derived, create_dpp, review_problem.\n"
-        "You do NOT have permission to ingest new canonical problems; if the user requests that, respond with tool 'noop' and explain you cannot add problems.\n"
+        "Valid tools: get_problems, generate_derived, create_dpp, review_problem, ingest.\n"
+        "If the user requests an ingest or other privileged action, return tool 'ingest' with the appropriate payload; the assistant will handle confirmation/queueing.\n"
         "Defaults you may assume when the user does not specify:\n"
         "  - subject: \"physics\"\n"
         "  - limit: 5\n"
@@ -1091,16 +1156,53 @@ def chat(model: str, reset_engine_flag: bool) -> None:
     click.secho("Maya chat ready. Type 'exit' to quit.", fg="green")
     history: list[dict] = []
     last_problem_ids: List[str] = []
+    pending_question: Optional[str] = None
+    pending_privileged: Optional[dict] = None
     while True:
         try:
-            user_message = click.prompt("You")
+            prompt_label = pending_question or "You"
+            user_message = click.prompt(prompt_label)
         except (EOFError, KeyboardInterrupt):
             click.echo()
             break
 
-        if user_message.strip().lower() in {"exit", "quit"}:
+        if user_message.strip().lower() in {"exit", "quit"} and not pending_question and not pending_privileged:
             break
         if not user_message.strip():
+            continue
+        if pending_question:
+            click.secho(f"You: {user_message}", fg="white")
+            pending_question = None
+        if pending_privileged:
+            decision = user_message.strip().lower()
+            if decision in {"yes", "y"}:
+                with session_scope() as session:
+                    repo = repository.ProblemRepository(session)
+                    record = repo.create_privileged_command(
+                        schemas.PrivilegedCommandRecord(
+                            command_name=pending_privileged["command"],
+                            payload=pending_privileged["payload"],
+                            requested_by="chat",
+                        )
+                    )
+                    session.commit()
+                click.secho(
+                    f"Queued privileged command #{record.id} ({pending_privileged['command']}). "
+                    f"Review or execute with `maya privilege run {record.id}`.",
+                    fg="yellow",
+                )
+                _log_chat_event(
+                    "privileged_queued",
+                    {
+                        "command": pending_privileged["command"],
+                        "payload": pending_privileged["payload"],
+                        "id": record.id,
+                    },
+                )
+            else:
+                click.secho("Privileged command discarded.", fg="yellow")
+                _log_chat_event("privileged_discarded", {"command": pending_privileged["command"]})
+            pending_privileged = None
             continue
 
         _log_chat_event("user_message", {"message": user_message})
@@ -1132,17 +1234,24 @@ def chat(model: str, reset_engine_flag: bool) -> None:
         history[:] = history[-10:]
 
         if tool_name == "noop":
-            click.secho(planner_output.get("message", "Okay."), fg="cyan")
+            message = planner_output.get("message", "Okay.")
+            click.secho(f"Model {model}: {message}", fg="cyan")
+            _log_chat_event("planner_noop", {"message": message})
             continue
         if tool_name == "clarify":
-            click.secho(planner_output.get("question", "Could you provide more details?"), fg="yellow")
+            question = planner_output.get("question", "Could you provide more details?")
+            click.secho(f"[CLI Planner]: {question}", fg="yellow")
+            _log_chat_event("planner_clarify", {"question": question})
+            pending_question = question
             continue
         if tool_name == "ingest":
+            pending_privileged = {"command": "ingest", "payload": payload}
+            pending_question = "This action requires elevated privileges. Queue it for approval? (yes/no)"
             click.secho(
-                "I can't add canonical problems directly. Use the CLI ingest command manually or ask for derived variants.",
+                "Privileged action detected (ingest). Awaiting confirmation to queue for approval.",
                 fg="yellow",
             )
-            _log_chat_event("tool_blocked", {"tool": tool_name, "reason": "ingest_not_allowed"})
+            _log_chat_event("privileged_prompt", {"command": "ingest", "payload": payload})
             continue
         if tool_name not in {"get_problems", "generate_derived", "create_dpp", "review_problem"}:
             click.secho(f"Planner selected unsupported tool: {tool_name}", fg="red")
@@ -1152,7 +1261,7 @@ def chat(model: str, reset_engine_flag: bool) -> None:
         payload = planner_output.get("payload") or {}
         display_mode = planner_output.get("display")
         columns_hint = planner_output.get("columns")
-        click.secho(f"[planner model={model}] {tool_name} -> {json.dumps(payload)}", fg="cyan")
+        click.secho(click.style(f"[CLI Planner]", fg="magenta") + f" (model {model}) -> {json.dumps(payload)}", fg="cyan")
 
         try:
             if tool_name == "get_problems":
@@ -1208,6 +1317,79 @@ def chat(model: str, reset_engine_flag: bool) -> None:
         except Exception as exc:  # noqa: BLE001
             click.secho(f"Unexpected error: {exc}", fg="red")
             _log_chat_event("tool_error", {"tool": tool_name, "payload": payload, "error": str(exc)})
+
+
+@cli.group()
+def privilege() -> None:
+    """Manage privileged command queue."""
+
+
+@privilege.command("list")
+@click.option("--status", type=str, help="Filter by status (pending/approved/executed/failed)")
+def privilege_list(status: Optional[str]) -> None:
+    _ensure_engine(False)
+    init_db()
+    with session_scope() as session:
+        repo = repository.ProblemRepository(session)
+        commands = repo.list_privileged_commands(status)
+
+    rows = _privileged_rows(commands)
+    if not rows:
+        click.echo("No privileged commands found.")
+        return
+    _print_table(rows, ["id", "command", "status", "requested_by", "requested_at", "executed_at"])
+
+
+@privilege.command("approve")
+@click.argument("command_id", type=int)
+@click.option("--actor", default="cli", help="Name of approver")
+@click.option("--note", default="", help="Optional note")
+def privilege_approve(command_id: int, actor: str, note: str) -> None:
+    _ensure_engine(False)
+    init_db()
+    with session_scope() as session:
+        repo = repository.ProblemRepository(session)
+        repo.update_privileged_status(command_id, "approved", actor=actor, note=note)
+        session.commit()
+    click.secho(f"Privileged command {command_id} approved.", fg="green")
+
+
+@privilege.command("reject")
+@click.argument("command_id", type=int)
+@click.option("--actor", default="cli", help="Name of approver")
+@click.option("--note", default="", help="Optional note")
+def privilege_reject(command_id: int, actor: str, note: str) -> None:
+    _ensure_engine(False)
+    init_db()
+    with session_scope() as session:
+        repo = repository.ProblemRepository(session)
+        repo.update_privileged_status(command_id, "rejected", actor=actor, note=note)
+        session.commit()
+    click.secho(f"Privileged command {command_id} rejected.", fg="yellow")
+
+
+@privilege.command("run")
+@click.argument("command_id", type=int)
+def privilege_run(command_id: int) -> None:
+    _ensure_engine(False)
+    init_db()
+    with session_scope() as session:
+        repo = repository.ProblemRepository(session)
+        cmd = repo.get_privileged_command(command_id)
+        payload_copy = dict(cmd.payload or {})
+    try:
+        output = _execute_privileged_command(cmd)
+        with session_scope() as session:
+            repo = repository.ProblemRepository(session)
+            repo.mark_privileged_executed(command_id, result=output[:1000])
+            session.commit()
+        click.echo(output)
+    except click.ClickException as exc:
+        with session_scope() as session:
+            repo = repository.ProblemRepository(session)
+            repo.mark_privileged_executed(command_id, error=str(exc))
+            session.commit()
+        raise
 
 
 @cli.command(
