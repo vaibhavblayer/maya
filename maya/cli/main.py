@@ -60,15 +60,29 @@ def _print_table(rows: list[dict], columns: list[str]) -> None:
         click.echo(" | ".join(rendered))
 
 
-def _display_problems(rows: list[dict]) -> None:
-    meta_columns = ["problem_id", "subject", "chapter", "topics", "difficulty", "type"]
+def _display_problems(rows: list[dict], mode: str = "table", columns: Optional[list[str]] = None) -> None:
+    if mode == "json":
+        click.echo(json.dumps(rows, indent=2))
+        return
+
+    if mode == "ids":
+        if not rows:
+            click.echo("No records found.")
+            return
+        for row in rows:
+            click.echo(row.get("problem_id"))
+        return
+
+    meta_columns = columns or ["problem_id", "subject", "chapter", "topics", "difficulty", "type"]
     _print_table(rows, meta_columns)
-    for row in rows:
-        click.echo("\n" + "-" * 40)
-        click.echo(f"Problem {row.get('problem_id')}")
-        click.echo("-" * 40)
-        click.echo(row.get("problem_text", "").strip())
-        click.echo()
+
+    if mode in {"table", "full"}:
+        for row in rows:
+            click.echo("\n" + "-" * 40)
+            click.echo(f"Problem {row.get('problem_id')}")
+            click.echo("-" * 40)
+            click.echo(row.get("problem_text", "").strip())
+            click.echo()
 
 
 def _ensure_engine(reset_engine_flag: bool) -> None:
@@ -692,7 +706,12 @@ def ingest(
 
 
 def _tool_get_problems(payload: dict) -> list[dict]:
-    limit = payload.get("limit", 10)
+    limit = payload.get("limit")
+    if not limit or int(limit) <= 0:
+        limit = 5
+    else:
+        limit = int(limit)
+
     subject_value = payload.get("subject")
     if subject_value:
         try:
@@ -700,7 +719,7 @@ def _tool_get_problems(payload: dict) -> list[dict]:
         except ValueError as exc:
             raise click.ClickException(f"Unsupported subject: {subject_value}") from exc
     else:
-        subject_enum = None
+        subject_enum = schemas.Subject.PHYSICS
     topics = payload.get("topics") or []
     if isinstance(topics, str):
         topics = [topics]
@@ -710,6 +729,7 @@ def _tool_get_problems(payload: dict) -> list[dict]:
         difficulty_min = int(difficulty_min)
     if difficulty_max is not None:
         difficulty_max = int(difficulty_max)
+    order = payload.get("order") or "created_at_desc"
 
     with session_scope() as session:
         repo = repository.ProblemRepository(session)
@@ -719,6 +739,7 @@ def _tool_get_problems(payload: dict) -> list[dict]:
             difficulty_min=difficulty_min,
             difficulty_max=difficulty_max,
             limit=limit,
+            order=order,
         )
 
     return [
@@ -904,7 +925,8 @@ def chat(model: str, reset_engine_flag: bool) -> None:
     planner_prompt = (
         "You are Maya's planner. Convert the conversation into structured tool actions.\n"
         "Always return strict JSON like {\"tool\": <tool_name>, \"payload\": { ... }}.\n"
-        "Valid tools: get_problems, generate_derived, create_dpp, review_problem, ingest.\n"
+        "Valid tools: get_problems, generate_derived, create_dpp, review_problem.\n"
+        "You do NOT have permission to ingest new canonical problems; if the user requests that, respond with tool 'noop' and explain you cannot add problems.\n"
         "Defaults you may assume when the user does not specify:\n"
         "  - subject: \"physics\"\n"
         "  - limit: 5\n"
@@ -915,6 +937,7 @@ def chat(model: str, reset_engine_flag: bool) -> None:
         "Carry conversation context when generating payloads.\n"
         "If user greets, respond with {\"tool\": \"noop\", \"message\": \"...\"}.\n"
         "For ingest you may include keys image, tex, subject, chapter, topics (array), tags (array), difficulty (int), id_template, generate (array).\n"
+        "For get_problems you may include optional fields display (table/json/meta/ids) and columns (array of column names).\n"
         "Ensure payloads match manifest schemas and use previous user answers when available."
     )
 
@@ -962,17 +985,32 @@ def chat(model: str, reset_engine_flag: bool) -> None:
         if tool_name == "clarify":
             click.secho(planner_output.get("question", "Could you provide more details?"), fg="yellow")
             continue
-        if tool_name not in {"get_problems", "generate_derived", "create_dpp", "review_problem", "ingest"}:
+        if tool_name == "ingest":
+            click.secho(
+                "I can't add canonical problems directly. Use the CLI ingest command manually or ask for derived variants.",
+                fg="yellow",
+            )
+            continue
+        if tool_name not in {"get_problems", "generate_derived", "create_dpp", "review_problem"}:
             click.secho(f"Planner selected unsupported tool: {tool_name}", fg="red")
             continue
 
         payload = planner_output.get("payload") or {}
+        display_mode = planner_output.get("display")
+        columns_hint = planner_output.get("columns")
         click.secho(f"[planner] {tool_name} -> {json.dumps(payload)}", fg="cyan")
 
         try:
             if tool_name == "get_problems":
+                display_mode = payload.pop("display", display_mode)
+                columns_value = payload.pop("columns", columns_hint)
+                display_columns: Optional[list[str]] = None
+                if isinstance(columns_value, str):
+                    display_columns = [col.strip() for col in columns_value.split(",") if col.strip()]
+                elif isinstance(columns_value, list):
+                    display_columns = [str(col) for col in columns_value]
                 result = _tool_get_problems(payload)
-                _display_problems(result)
+                _display_problems(result, mode=display_mode or "table", columns=display_columns)
             elif tool_name == "generate_derived":
                 result = _tool_generate_derived(payload)
                 click.echo(json.dumps(result, indent=2))
@@ -982,30 +1020,6 @@ def chat(model: str, reset_engine_flag: bool) -> None:
             elif tool_name == "review_problem":
                 result = _tool_review_problem(payload)
                 click.echo(json.dumps(result, indent=2))
-            elif tool_name == "ingest":
-                args = ["ingest"]
-                if payload.get("image"):
-                    args.extend(["--image", payload["image"]])
-                if payload.get("tex"):
-                    args.extend(["--tex", payload["tex"]])
-                if payload.get("subject"):
-                    args.extend(["--subject", payload["subject"]])
-                if payload.get("chapter"):
-                    args.extend(["--chapter", payload["chapter"]])
-                for topic in payload.get("topics", []) or []:
-                    args.extend(["--topic", topic])
-                for tag in payload.get("tags", []) or []:
-                    args.extend(["--tag", tag])
-                if payload.get("difficulty") is not None:
-                    args.extend(["--difficulty", str(payload["difficulty"])])
-                if payload.get("id_template"):
-                    args.extend(["--id-template", payload["id_template"]])
-                for dtype in payload.get("generate", []) or []:
-                    args.extend(["--generate", dtype])
-                ingest_result = runner.invoke(cli, args, catch_exceptions=False)
-                if ingest_result.exit_code != 0:
-                    raise click.ClickException(ingest_result.output.strip())
-                click.echo(ingest_result.output)
         except click.ClickException as exc:
             click.secho(f"Tool execution error: {exc}", fg="red")
         except Exception as exc:  # noqa: BLE001
@@ -1031,7 +1045,16 @@ def tool_command(tool_name: str, input_file, json_mode: bool) -> None:
         raise click.ClickException(f"Invalid JSON input: {exc}") from exc
 
     name = tool_name.lower()
+    display_mode = None
+    display_columns = None
     if name == "get_problems":
+        if isinstance(payload, dict):
+            display_mode = payload.pop("display", None)
+            columns_value = payload.pop("columns", None)
+            if isinstance(columns_value, str):
+                display_columns = [col.strip() for col in columns_value.split(",") if col.strip()]
+            elif isinstance(columns_value, list):
+                display_columns = [str(col) for col in columns_value]
         result = _tool_get_problems(payload)
     elif name == "generate_derived":
         result = _tool_generate_derived(payload)
@@ -1047,7 +1070,7 @@ def tool_command(tool_name: str, input_file, json_mode: bool) -> None:
         return
 
     if isinstance(result, list):
-        _display_problems(result)
+        _display_problems(result, mode=display_mode or "table", columns=display_columns)
     elif isinstance(result, dict):
         for key, value in result.items():
             click.echo(f"{key}: {value}")

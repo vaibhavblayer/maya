@@ -88,6 +88,7 @@ class ProblemRepository:
         difficulty_min: Optional[int] = None,
         difficulty_max: Optional[int] = None,
         limit: Optional[int] = None,
+        order: str = "created_at_desc",
     ) -> list[schemas.ProblemRecord]:
         """Return problems filtered by optional criteria."""
         stmt = select(models.Problem)
@@ -100,7 +101,15 @@ class ProblemRepository:
         if topics:
             for topic in topics:
                 stmt = stmt.where(models.Problem.topics.contains([topic]))
-        stmt = stmt.order_by(models.Problem.created_at.desc())
+
+        order_lower = (order or "created_at_desc").lower()
+        if order_lower in {"created_at_desc", "newest", "desc"}:
+            stmt = stmt.order_by(models.Problem.created_at.desc())
+        elif order_lower in {"created_at_asc", "oldest", "asc"}:
+            stmt = stmt.order_by(models.Problem.created_at.asc())
+        else:
+            stmt = stmt.order_by(models.Problem.created_at.desc())
+
         if limit is not None:
             stmt = stmt.limit(limit)
 
