@@ -422,8 +422,8 @@ def test_tool_commands_end_to_end(tmp_path, monkeypatch):
     }
     get_result = runner.invoke(cli, ["tool", "get_problems", "--json"], input=json.dumps(payload_get))
     assert get_result.exit_code == 0
-    problems = json.loads(get_result.output)
-    assert any(item["problem_id"] == "phy_tool" for item in problems)
+    problems_response = json.loads(get_result.output)
+    assert any(item["problem_id"] == "phy_tool" for item in problems_response["rows"])
 
     # generate_derived using payload
     payload_generate = {

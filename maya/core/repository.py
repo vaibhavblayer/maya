@@ -80,17 +80,14 @@ class ProblemRepository:
 
         return _to_problem_record(problem)
 
-    def list_problems(
+    def _problems_query(
         self,
         *,
         subject: Optional[schemas.Subject] = None,
         topics: Optional[Iterable[str]] = None,
         difficulty_min: Optional[int] = None,
         difficulty_max: Optional[int] = None,
-        limit: Optional[int] = None,
-        order: str = "created_at_desc",
-    ) -> list[schemas.ProblemRecord]:
-        """Return problems filtered by optional criteria."""
+    ):
         stmt = select(models.Problem)
         if subject:
             stmt = stmt.where(models.Problem.subject == subject.value)
@@ -101,6 +98,26 @@ class ProblemRepository:
         if topics:
             for topic in topics:
                 stmt = stmt.where(models.Problem.topics.contains([topic]))
+        return stmt
+
+    def list_problems(
+        self,
+        *,
+        subject: Optional[schemas.Subject] = None,
+        topics: Optional[Iterable[str]] = None,
+        difficulty_min: Optional[int] = None,
+        difficulty_max: Optional[int] = None,
+        limit: Optional[int] = None,
+        order: str = "created_at_desc",
+        raw: bool = False,
+    ):
+        """Return problems filtered by optional criteria."""
+        stmt = self._problems_query(
+            subject=subject,
+            topics=topics,
+            difficulty_min=difficulty_min,
+            difficulty_max=difficulty_max,
+        )
 
         order_lower = (order or "created_at_desc").lower()
         if order_lower in {"created_at_desc", "newest", "desc"}:
@@ -114,7 +131,26 @@ class ProblemRepository:
             stmt = stmt.limit(limit)
 
         results = self._session.execute(stmt).scalars().all()
+        if raw:
+            return results
         return [_to_problem_record(problem) for problem in results]
+
+    def count_problems(
+        self,
+        *,
+        subject: Optional[schemas.Subject] = None,
+        topics: Optional[Iterable[str]] = None,
+        difficulty_min: Optional[int] = None,
+        difficulty_max: Optional[int] = None,
+    ) -> int:
+        stmt = self._problems_query(
+            subject=subject,
+            topics=topics,
+            difficulty_min=difficulty_min,
+            difficulty_max=difficulty_max,
+        )
+        count_stmt = stmt.with_only_columns(func.count()).order_by(None)
+        return int(self._session.execute(count_stmt).scalar() or 0)
 
     # ------------------------------------------------------------------
     # Derived & alternate solution operations

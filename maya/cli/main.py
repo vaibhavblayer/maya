@@ -5,7 +5,12 @@ from __future__ import annotations
 import json
 import uuid
 from pathlib import Path
-from typing import Optional
+from typing import Optional, List
+from datetime import datetime, timezone
+import os
+import shutil
+import subprocess
+import sys
 
 import click
 from click.testing import CliRunner
@@ -17,6 +22,7 @@ from maya.ai_tools.derived import DerivedProblemError
 from maya.ai_tools.openai_client import extract_output_text
 from maya.ai_tools.transcribe import ImageTranscriber
 from maya.core import repository, schemas
+from maya.core.repository import _to_problem_record
 from maya.core.db import (
     configure_engine,
     get_database_path,
@@ -30,10 +36,39 @@ from maya.core import models
 import ast
 from copy import deepcopy
 
+LOG_DIR = Path.home() / ".maya" / "logs"
+
+
+def _log_chat_event(event_type: str, data: dict) -> None:
+    entry = {
+        "time": datetime.now(timezone.utc).isoformat(),
+        "event": event_type,
+        "data": data,
+    }
+    try:
+        LOG_DIR.mkdir(parents=True, exist_ok=True)
+        with (LOG_DIR / "chat.log").open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(entry) + "\n")
+    except Exception:
+        pass
+
 SUBJECT_PREFIX = {
     schemas.Subject.PHYSICS: "phy",
     schemas.Subject.MATH: "mat",
     schemas.Subject.BIOLOGY: "bio",
+}
+
+COLUMN_ALIASES = {
+    "id": "problem_id",
+    "problem": "problem_text",
+    "statement": "problem_text",
+    "chapter": "chapter",
+    "topics": "topics_summary",
+    "topics_summary": "topics_summary",
+    "topics_count": "topics_count",
+    "difficulty": "difficulty",
+    "type": "type",
+    "created_at": "created_at",
 }
 
 
@@ -60,9 +95,54 @@ def _print_table(rows: list[dict], columns: list[str]) -> None:
         click.echo(" | ".join(rendered))
 
 
-def _display_problems(rows: list[dict], mode: str = "table", columns: Optional[list[str]] = None) -> None:
+def _resolve_columns(columns: Optional[list[str]], rows: list[dict]) -> list[str]:
+    if not rows:
+        return []
+    available_keys = set()
+    for row in rows:
+        available_keys.update(row.keys())
+    resolved = []
+    for col in columns or []:
+        key = COLUMN_ALIASES.get(col, col)
+        if key in available_keys:
+            resolved.append(key)
+    return resolved
+
+
+def _display_problems(result: dict, mode: str = "table", columns: Optional[list[str]] = None) -> None:
+    rows = result.get("rows", []) if isinstance(result, dict) else result
     if mode == "json":
-        click.echo(json.dumps(rows, indent=2))
+        click.echo(json.dumps(result, indent=2))
+        return
+
+    if mode == "meta":
+        use_bat = shutil.which("bat") is not None and sys.stdout.isatty()
+        for row in rows:
+            metadata = {
+                "problem_id": row.get("problem_id"),
+                "subject": row.get("subject"),
+                "chapter": row.get("chapter"),
+                "topics": row.get("topics"),
+                "difficulty": row.get("difficulty"),
+                "type": row.get("type"),
+                "created_at": row.get("created_at"),
+            }
+            text = json.dumps(metadata, indent=2)
+            if use_bat:
+                try:
+                    env = os.environ.copy()
+                    env.update({"BAT_PAGER": "", "PAGER": ""})
+                    subprocess.run(
+                        ["bat", "--plain", "--language=json", "--paging=never"],
+                        input=text.encode("utf-8"),
+                        check=False,
+                        env=env,
+                    )
+                except Exception:
+                    click.echo(text)
+            else:
+                click.echo(text)
+            click.echo()
         return
 
     if mode == "ids":
@@ -71,18 +151,52 @@ def _display_problems(rows: list[dict], mode: str = "table", columns: Optional[l
             return
         for row in rows:
             click.echo(row.get("problem_id"))
+        total = result.get("total") if isinstance(result, dict) else None
+        if total is not None and total > len(rows):
+            click.secho(f"(Only showing {len(rows)} of {total} problems)", fg="yellow")
         return
 
-    meta_columns = columns or ["problem_id", "subject", "chapter", "topics", "difficulty", "type"]
-    _print_table(rows, meta_columns)
+    default_cols = ["problem_id", "subject", "chapter", "difficulty", "type", "topics_count"]
+    resolved_columns = _resolve_columns(columns, rows)
+    if not resolved_columns:
+        resolved_columns = default_cols
+    _print_table(rows, resolved_columns)
 
     if mode in {"table", "full"}:
+        use_bat = shutil.which("bat") is not None and sys.stdout.isatty()
         for row in rows:
             click.echo("\n" + "-" * 40)
             click.echo(f"Problem {row.get('problem_id')}")
             click.echo("-" * 40)
-            click.echo(row.get("problem_text", "").strip())
+            if row.get("topics_summary"):
+                click.secho(f"Topics: {row['topics_summary']}", fg="blue")
+            if row.get("difficulty") is not None:
+                click.secho(f"Difficulty: {row['difficulty']}", fg="blue")
+            problem_text = row.get("problem_text", "").strip()
+            if use_bat and problem_text:
+                try:
+                    env = os.environ.copy()
+                    env.update({"BAT_PAGER": "", "PAGER": ""})
+                    subprocess.run(
+                        ["bat", "--plain", "--language=latex", "--paging=never"],
+                        input=problem_text.encode("utf-8"),
+                        check=False,
+                        env=env,
+                    )
+                except Exception:
+                    click.echo(problem_text)
+            else:
+                click.echo(problem_text)
             click.echo()
+
+    if isinstance(result, dict):
+        total = result.get("total", 0)
+        returned = result.get("returned", len(rows))
+        if result.get("truncated") and total:
+            click.secho(
+                f"Showing {returned} of {total} problems. Refine your filters or use display='json' for complete export.",
+                fg="yellow",
+            )
 
 
 def _ensure_engine(reset_engine_flag: bool) -> None:
@@ -705,12 +819,13 @@ def ingest(
     click.echo(f"Ingestion complete: {successes} succeeded, {failures} failed.")
 
 
-def _tool_get_problems(payload: dict) -> list[dict]:
-    limit = payload.get("limit")
-    if not limit or int(limit) <= 0:
-        limit = 5
+def _tool_get_problems(payload: dict) -> dict:
+    limit_value = payload.get("limit")
+    show_all = isinstance(limit_value, str) and limit_value.lower() in {"all", "*", "infinite"}
+    if not limit_value or (isinstance(limit_value, int) and limit_value <= 0) or show_all:
+        desired_limit = None
     else:
-        limit = int(limit)
+        desired_limit = int(limit_value)
 
     subject_value = payload.get("subject")
     if subject_value:
@@ -731,29 +846,60 @@ def _tool_get_problems(payload: dict) -> list[dict]:
         difficulty_max = int(difficulty_max)
     order = payload.get("order") or "created_at_desc"
 
+    MAX_DISPLAY = 50
+
     with session_scope() as session:
         repo = repository.ProblemRepository(session)
-        records = repo.list_problems(
+        total = repo.count_problems(
             subject=subject_enum,
             topics=topics,
             difficulty_min=difficulty_min,
             difficulty_max=difficulty_max,
-            limit=limit,
+        )
+        if desired_limit is None:
+            applied_limit = min(total, MAX_DISPLAY) if total else 0
+        else:
+            applied_limit = min(desired_limit, MAX_DISPLAY)
+        if applied_limit == 0 and total > 0:
+            applied_limit = min(total, MAX_DISPLAY)
+        raw_records = repo.list_problems(
+            subject=subject_enum,
+            topics=topics,
+            difficulty_min=difficulty_min,
+            difficulty_max=difficulty_max,
+            limit=applied_limit if applied_limit else None,
             order=order,
+            raw=True,
         )
 
-    return [
-        {
-            "problem_id": record.problem_id,
-            "subject": record.metadata.subject.value,
-            "chapter": record.metadata.chapter,
-            "topics": record.metadata.topics,
-            "difficulty": record.metadata.difficulty,
-            "problem_text": record.original_form.problem_text,
-            "type": record.original_form.type.value,
-        }
-        for record in records
-    ]
+        rows = []
+        for problem in raw_records:
+            record = _to_problem_record(problem)  # type: ignore[arg-type]
+        topics_list = record.metadata.topics
+        topics_summary = ", ".join(topics_list) if topics_list else ""
+        rows.append(
+            {
+                "problem_id": record.problem_id,
+                "subject": record.metadata.subject.value,
+                "chapter": record.metadata.chapter,
+                "topics": topics_list,
+                "topics_summary": topics_summary,
+                "topics_count": len(topics_list),
+                "difficulty": record.metadata.difficulty,
+                "problem_text": record.original_form.problem_text,
+                "type": record.original_form.type.value,
+                "created_at": (problem.created_at.isoformat() if problem.created_at else None),
+            }
+        )
+
+    over_limit = total > len(rows)
+    return {
+        "rows": rows,
+        "total": total,
+        "returned": len(rows),
+        "limit": applied_limit if applied_limit is not None else None,
+        "truncated": over_limit,
+    }
 
 
 def _tool_generate_derived(payload: dict) -> dict:
@@ -912,7 +1058,7 @@ def _tool_review_problem(payload: dict) -> dict:
         "Powered by an OpenAI planner. Type 'exit' to leave."
     ),
 )
-@click.option("--model", default="gpt-5.1-mini", show_default=True, help="OpenAI model used for instruction planning.")
+@click.option("--model", default="gpt-5-mini", show_default=True, help="OpenAI model used for instruction planning.")
 @click.option("--reset-engine", "reset_engine_flag", is_flag=True, help="Reload engine before starting conversation.")
 def chat(model: str, reset_engine_flag: bool) -> None:
     _ensure_engine(reset_engine_flag)
@@ -944,6 +1090,7 @@ def chat(model: str, reset_engine_flag: bool) -> None:
     runner = CliRunner()
     click.secho("Maya chat ready. Type 'exit' to quit.", fg="green")
     history: list[dict] = []
+    last_problem_ids: List[str] = []
     while True:
         try:
             user_message = click.prompt("You")
@@ -956,6 +1103,7 @@ def chat(model: str, reset_engine_flag: bool) -> None:
         if not user_message.strip():
             continue
 
+        _log_chat_event("user_message", {"message": user_message})
         history.append({"role": "user", "content": [{"type": "input_text", "text": user_message}]})
         history[:] = history[-10:]
 
@@ -976,6 +1124,10 @@ def chat(model: str, reset_engine_flag: bool) -> None:
 
         tool_name = (planner_output.get("tool") or "").lower()
 
+        _log_chat_event(
+            "planner_output",
+            {"tool": tool_name, "payload": planner_output.get("payload"), "raw": planner_raw},
+        )
         history.append({"role": "assistant", "content": [{"type": "output_text", "text": planner_raw}]})
         history[:] = history[-10:]
 
@@ -990,15 +1142,17 @@ def chat(model: str, reset_engine_flag: bool) -> None:
                 "I can't add canonical problems directly. Use the CLI ingest command manually or ask for derived variants.",
                 fg="yellow",
             )
+            _log_chat_event("tool_blocked", {"tool": tool_name, "reason": "ingest_not_allowed"})
             continue
         if tool_name not in {"get_problems", "generate_derived", "create_dpp", "review_problem"}:
             click.secho(f"Planner selected unsupported tool: {tool_name}", fg="red")
+            _log_chat_event("tool_unsupported", {"tool": tool_name})
             continue
 
         payload = planner_output.get("payload") or {}
         display_mode = planner_output.get("display")
         columns_hint = planner_output.get("columns")
-        click.secho(f"[planner] {tool_name} -> {json.dumps(payload)}", fg="cyan")
+        click.secho(f"[planner model={model}] {tool_name} -> {json.dumps(payload)}", fg="cyan")
 
         try:
             if tool_name == "get_problems":
@@ -1011,19 +1165,49 @@ def chat(model: str, reset_engine_flag: bool) -> None:
                     display_columns = [str(col) for col in columns_value]
                 result = _tool_get_problems(payload)
                 _display_problems(result, mode=display_mode or "table", columns=display_columns)
+                _log_chat_event(
+                    "tool_success",
+                    {
+                        "tool": tool_name,
+                        "payload": payload,
+                        "returned": result.get("returned"),
+                        "total": result.get("total"),
+                        "display_mode": display_mode,
+                    },
+                )
+                if isinstance(result, dict):
+                    last_problem_ids = [row.get("problem_id") for row in result.get("rows", []) if row.get("problem_id")]
             elif tool_name == "generate_derived":
+                base_ref = payload.pop("base_problem_ref", None)
+                if base_ref == "most_recent_fetched" and last_problem_ids:
+                    payload.setdefault("problem_id", last_problem_ids[0])
+                elif base_ref in last_problem_ids:
+                    payload.setdefault("problem_id", base_ref)
+                elif base_ref:
+                    click.secho("I couldn't identify the referenced problem. Please specify a problem ID.", fg="yellow")
+                    _log_chat_event("tool_error", {"tool": tool_name, "payload": payload, "error": "unknown_base_ref"})
+                    continue
+                if "problem_id" not in payload:
+                    click.secho("Please specify which problem to use (problem_id).", fg="yellow")
+                    _log_chat_event("tool_error", {"tool": tool_name, "payload": payload, "error": "missing_problem_id"})
+                    continue
                 result = _tool_generate_derived(payload)
                 click.echo(json.dumps(result, indent=2))
+                _log_chat_event("tool_success", {"tool": tool_name, "payload": payload, "result": result})
             elif tool_name == "create_dpp":
                 result = _tool_create_dpp(payload)
                 click.echo(json.dumps(result, indent=2))
+                _log_chat_event("tool_success", {"tool": tool_name, "payload": payload, "result": result})
             elif tool_name == "review_problem":
                 result = _tool_review_problem(payload)
                 click.echo(json.dumps(result, indent=2))
+                _log_chat_event("tool_success", {"tool": tool_name, "payload": payload, "result": result})
         except click.ClickException as exc:
             click.secho(f"Tool execution error: {exc}", fg="red")
+            _log_chat_event("tool_error", {"tool": tool_name, "payload": payload, "error": str(exc)})
         except Exception as exc:  # noqa: BLE001
             click.secho(f"Unexpected error: {exc}", fg="red")
+            _log_chat_event("tool_error", {"tool": tool_name, "payload": payload, "error": str(exc)})
 
 
 @cli.command(
@@ -1065,13 +1249,18 @@ def tool_command(tool_name: str, input_file, json_mode: bool) -> None:
     else:
         raise click.ClickException(f"Unknown tool: {tool_name}")
 
+    if name == "get_problems":
+        if json_mode or (display_mode and display_mode.lower() == "json"):
+            click.echo(json.dumps(result, indent=2))
+        else:
+            _display_problems(result, mode=display_mode or "table", columns=display_columns)
+        return
+
     if json_mode:
         click.echo(json.dumps(result, indent=2))
         return
 
-    if isinstance(result, list):
-        _display_problems(result, mode=display_mode or "table", columns=display_columns)
-    elif isinstance(result, dict):
+    if isinstance(result, dict):
         for key, value in result.items():
             click.echo(f"{key}: {value}")
     else:
