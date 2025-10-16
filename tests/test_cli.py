@@ -420,7 +420,7 @@ def test_tool_commands_end_to_end(tmp_path, monkeypatch):
         "topics": ["Satellite Motion"],
         "limit": 5,
     }
-    get_result = runner.invoke(cli, ["tool", "get_problems"], input=json.dumps(payload_get))
+    get_result = runner.invoke(cli, ["tool", "get_problems", "--json"], input=json.dumps(payload_get))
     assert get_result.exit_code == 0
     problems = json.loads(get_result.output)
     assert any(item["problem_id"] == "phy_tool" for item in problems)
@@ -439,7 +439,7 @@ def test_tool_commands_end_to_end(tmp_path, monkeypatch):
     }
     generate_result = runner.invoke(
         cli,
-        ["tool", "generate_derived"],
+        ["tool", "generate_derived", "--json"],
         input=json.dumps(payload_generate),
     )
     assert generate_result.exit_code == 0
@@ -455,7 +455,7 @@ def test_tool_commands_end_to_end(tmp_path, monkeypatch):
     }
     review_result = runner.invoke(
         cli,
-        ["tool", "review_problem"],
+        ["tool", "review_problem", "--json"],
         input=json.dumps(payload_review),
     )
     assert review_result.exit_code == 0
@@ -472,7 +472,7 @@ def test_tool_commands_end_to_end(tmp_path, monkeypatch):
     }
     dpp_result = runner.invoke(
         cli,
-        ["tool", "create_dpp"],
+        ["tool", "create_dpp", "--json"],
         input=json.dumps(payload_dpp),
     )
     assert dpp_result.exit_code == 0
@@ -487,3 +487,67 @@ def test_tool_commands_end_to_end(tmp_path, monkeypatch):
 
     assert stored.derived.mcq_single is not None
     assert stored.derived.mcq_single.status == schemas.DerivedProblemStatus.ACCEPTED
+
+
+def test_chat_wrapper(monkeypatch, tmp_path):
+    db_path = tmp_path / "chat.db"
+    monkeypatch.setenv("DPP_DB_PATH", str(db_path))
+
+    tex_file = tmp_path / "chat.tex"
+    tex_file.write_text(
+        "% chapter: Gravitation\n"
+        "% topics: ['Satellite Motion']\n"
+        "% type: subjective\n"
+        "\\item Chat problem text\\n"
+    )
+
+    runner = CliRunner()
+    ingest_result = runner.invoke(
+        cli,
+        [
+            "ingest",
+            "--tex",
+            str(tex_file),
+            "--subject",
+            "physics",
+            "--id-template",
+            "phy_chat",
+            "--reset-engine",
+        ],
+    )
+    assert ingest_result.exit_code == 0
+
+    outputs = iter(
+        [
+            json.dumps(
+                {
+                    "tool": "get_problems",
+                    "payload": {
+                        "subject": "physics",
+                        "topics": ["Satellite Motion"],
+                        "limit": 1,
+                    },
+                }
+            )
+        ]
+    )
+
+    class DummyResponses:
+        def create(self, **kwargs):
+            text = next(outputs)
+
+            class Resp:
+                output_text = text
+
+            return Resp()
+
+    class DummyOpenAI:
+        def __init__(self):
+            self.responses = DummyResponses()
+
+    monkeypatch.setattr("maya.cli.main.OpenAI", lambda: DummyOpenAI())
+
+    chat_input = "Show me satellite motion problems\nexit\n"
+    chat_result = runner.invoke(cli, ["chat", "--model", "dummy"], input=chat_input)
+    assert chat_result.exit_code == 0
+    assert "phy_chat" in chat_result.output

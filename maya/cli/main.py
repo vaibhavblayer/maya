@@ -8,9 +8,13 @@ from pathlib import Path
 from typing import Optional
 
 import click
+from click.testing import CliRunner
+from openai import OpenAI
+from openai import OpenAIError
 
 from maya.ai_tools import DerivedGenerator
 from maya.ai_tools.derived import DerivedProblemError
+from maya.ai_tools.openai_client import extract_output_text
 from maya.ai_tools.transcribe import ImageTranscriber
 from maya.core import repository, schemas
 from maya.core.db import (
@@ -24,12 +28,47 @@ from maya.llm.classify import classify_image
 from maya.core import models
 
 import ast
+from copy import deepcopy
 
 SUBJECT_PREFIX = {
     schemas.Subject.PHYSICS: "phy",
     schemas.Subject.MATH: "mat",
     schemas.Subject.BIOLOGY: "bio",
 }
+
+
+def _print_table(rows: list[dict], columns: list[str]) -> None:
+    if not rows:
+        click.echo("No records found.")
+        return
+    widths = {col: len(col) for col in columns}
+    for row in rows:
+        for col in columns:
+            value = row.get(col)
+            text = ", ".join(value) if isinstance(value, (list, tuple)) else ("" if value is None else str(value))
+            widths[col] = max(widths[col], len(text))
+    header = " | ".join(col.ljust(widths[col]) for col in columns)
+    divider = "-+-".join("-" * widths[col] for col in columns)
+    click.echo(header)
+    click.echo(divider)
+    for row in rows:
+        rendered = []
+        for col in columns:
+            value = row.get(col)
+            text = ", ".join(value) if isinstance(value, (list, tuple)) else ("" if value is None else str(value))
+            rendered.append(text.ljust(widths[col]))
+        click.echo(" | ".join(rendered))
+
+
+def _display_problems(rows: list[dict]) -> None:
+    meta_columns = ["problem_id", "subject", "chapter", "topics", "difficulty", "type"]
+    _print_table(rows, meta_columns)
+    for row in rows:
+        click.echo("\n" + "-" * 40)
+        click.echo(f"Problem {row.get('problem_id')}")
+        click.echo("-" * 40)
+        click.echo(row.get("problem_text", "").strip())
+        click.echo()
 
 
 def _ensure_engine(reset_engine_flag: bool) -> None:
@@ -845,11 +884,147 @@ def _tool_review_problem(payload: dict) -> dict:
     return {"status": "ok", "updated_version": updated_version}
 
 
-@cli.command("tool")
+@cli.command(
+    "chat",
+    help=(
+        "Conversational interface that maps natural language requests to Maya tools. "
+        "Powered by an OpenAI planner. Type 'exit' to leave."
+    ),
+)
+@click.option("--model", default="gpt-5.1-mini", show_default=True, help="OpenAI model used for instruction planning.")
+@click.option("--reset-engine", "reset_engine_flag", is_flag=True, help="Reload engine before starting conversation.")
+def chat(model: str, reset_engine_flag: bool) -> None:
+    _ensure_engine(reset_engine_flag)
+    init_db()
+
+    try:
+        client = OpenAI()
+    except OpenAIError as exc:
+        raise click.ClickException("OpenAI API key missing; set OPENAI_API_KEY before using chat.") from exc
+    planner_prompt = (
+        "You are Maya's planner. Convert the conversation into structured tool actions.\n"
+        "Always return strict JSON like {\"tool\": <tool_name>, \"payload\": { ... }}.\n"
+        "Valid tools: get_problems, generate_derived, create_dpp, review_problem, ingest.\n"
+        "Defaults you may assume when the user does not specify:\n"
+        "  - subject: \"physics\"\n"
+        "  - limit: 5\n"
+        "  - order: newest first (created_at desc)\n"
+        "  - topics: [] (no filter)\n"
+        "Only ask for clarification if an essential field is truly missing.\n"
+        "If the user says \"last N\" interpret as limit N with newest order.\n"
+        "Carry conversation context when generating payloads.\n"
+        "If user greets, respond with {\"tool\": \"noop\", \"message\": \"...\"}.\n"
+        "For ingest you may include keys image, tex, subject, chapter, topics (array), tags (array), difficulty (int), id_template, generate (array).\n"
+        "Ensure payloads match manifest schemas and use previous user answers when available."
+    )
+
+    runner = CliRunner()
+    click.secho("Maya chat ready. Type 'exit' to quit.", fg="green")
+    history: list[dict] = []
+    while True:
+        try:
+            user_message = click.prompt("You")
+        except (EOFError, KeyboardInterrupt):
+            click.echo()
+            break
+
+        if user_message.strip().lower() in {"exit", "quit"}:
+            break
+        if not user_message.strip():
+            continue
+
+        history.append({"role": "user", "content": [{"type": "input_text", "text": user_message}]})
+        history[:] = history[-10:]
+
+        response = client.responses.create(
+            model=model,
+            input=[{"role": "developer", "content": [{"type": "input_text", "text": planner_prompt}]}] + history,
+            text={"format": {"type": "text"}},
+            stream=False,
+            store=False,
+        )
+
+        planner_raw = extract_output_text(response)
+        try:
+            planner_output = json.loads(planner_raw)
+        except json.JSONDecodeError:
+            click.secho("Planner returned unparseable response; please rephrase.", fg="red")
+            continue
+
+        tool_name = (planner_output.get("tool") or "").lower()
+
+        history.append({"role": "assistant", "content": [{"type": "output_text", "text": planner_raw}]})
+        history[:] = history[-10:]
+
+        if tool_name == "noop":
+            click.secho(planner_output.get("message", "Okay."), fg="cyan")
+            continue
+        if tool_name == "clarify":
+            click.secho(planner_output.get("question", "Could you provide more details?"), fg="yellow")
+            continue
+        if tool_name not in {"get_problems", "generate_derived", "create_dpp", "review_problem", "ingest"}:
+            click.secho(f"Planner selected unsupported tool: {tool_name}", fg="red")
+            continue
+
+        payload = planner_output.get("payload") or {}
+        click.secho(f"[planner] {tool_name} -> {json.dumps(payload)}", fg="cyan")
+
+        try:
+            if tool_name == "get_problems":
+                result = _tool_get_problems(payload)
+                _display_problems(result)
+            elif tool_name == "generate_derived":
+                result = _tool_generate_derived(payload)
+                click.echo(json.dumps(result, indent=2))
+            elif tool_name == "create_dpp":
+                result = _tool_create_dpp(payload)
+                click.echo(json.dumps(result, indent=2))
+            elif tool_name == "review_problem":
+                result = _tool_review_problem(payload)
+                click.echo(json.dumps(result, indent=2))
+            elif tool_name == "ingest":
+                args = ["ingest"]
+                if payload.get("image"):
+                    args.extend(["--image", payload["image"]])
+                if payload.get("tex"):
+                    args.extend(["--tex", payload["tex"]])
+                if payload.get("subject"):
+                    args.extend(["--subject", payload["subject"]])
+                if payload.get("chapter"):
+                    args.extend(["--chapter", payload["chapter"]])
+                for topic in payload.get("topics", []) or []:
+                    args.extend(["--topic", topic])
+                for tag in payload.get("tags", []) or []:
+                    args.extend(["--tag", tag])
+                if payload.get("difficulty") is not None:
+                    args.extend(["--difficulty", str(payload["difficulty"])])
+                if payload.get("id_template"):
+                    args.extend(["--id-template", payload["id_template"]])
+                for dtype in payload.get("generate", []) or []:
+                    args.extend(["--generate", dtype])
+                ingest_result = runner.invoke(cli, args, catch_exceptions=False)
+                if ingest_result.exit_code != 0:
+                    raise click.ClickException(ingest_result.output.strip())
+                click.echo(ingest_result.output)
+        except click.ClickException as exc:
+            click.secho(f"Tool execution error: {exc}", fg="red")
+        except Exception as exc:  # noqa: BLE001
+            click.secho(f"Unexpected error: {exc}", fg="red")
+
+
+@cli.command(
+    "tool",
+    help=(
+        "Execute one of Maya's manifest tools. TOOL_NAME must be one of: "
+        "get_problems, generate_derived, create_dpp, review_problem. "
+        "Provide JSON input via stdin or --input."
+    ),
+)
 @click.argument("tool_name")
 @click.option("--input", "input_file", type=click.File("r"), default="-")
-def tool_command(tool_name: str, input_file) -> None:
-    """Run a manifest-defined tool with JSON input/outputs."""
+@click.option("--json/--no-json", "json_mode", default=False, help="Emit JSON output (default table/text for CLI).")
+def tool_command(tool_name: str, input_file, json_mode: bool) -> None:
+    """Run a manifest-defined tool."""
     try:
         payload = json.load(input_file)
     except json.JSONDecodeError as exc:
@@ -867,4 +1042,14 @@ def tool_command(tool_name: str, input_file) -> None:
     else:
         raise click.ClickException(f"Unknown tool: {tool_name}")
 
-    click.echo(json.dumps(result, indent=2))
+    if json_mode:
+        click.echo(json.dumps(result, indent=2))
+        return
+
+    if isinstance(result, list):
+        _display_problems(result)
+    elif isinstance(result, dict):
+        for key, value in result.items():
+            click.echo(f"{key}: {value}")
+    else:
+        click.echo(result)
