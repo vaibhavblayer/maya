@@ -26,7 +26,14 @@ MAX_HISTORY = 10
 PLANNER_PROMPT = """
 You are Maya's planner. Convert the conversation into structured tool actions.
 Always return strict JSON like {"tool": <tool_name>, "payload": { ... }}.
-Valid tools: get_problems, generate_derived, generate_variants, create_dpp, review_problem, get_statistics, ingest.
+Valid tools: get_problems, get_derived_problems, generate_derived, generate_variants, create_dpp, review_problem, get_statistics, ingest.
+
+CRITICAL DISTINCTION:
+- get_problems: For finding/listing canonical problems (original problems)
+- get_derived_problems: For finding derived/generated versions of a specific problem (MCQ, integer, subjective versions)
+
+If user mentions "derived", "variations", "versions", "MCQ version", etc. -> use get_derived_problems
+If user wants to find/list original problems -> use get_problems
 
 STATISTICS TOOL:
 For database analytics questions like "how many problems", "statistics", "breakdown by subject/topic/difficulty", use get_statistics:
@@ -39,6 +46,31 @@ Examples:
 - "How many problems?" -> {"tool": "get_statistics", "payload": {"type": "overview"}}
 - "Show subject breakdown" -> {"tool": "get_statistics", "payload": {"type": "subjects"}}
 - "Physics topics" -> {"tool": "get_statistics", "payload": {"type": "topics", "subject": "physics"}}
+
+GET_DERIVED_PROBLEMS TOOL:
+IMPORTANT: When user asks about "derived problems", "variations", "different versions", "MCQ versions", "integer versions" of a problem, use get_derived_problems (NOT get_problems).
+
+Keywords that indicate derived problems:
+- "derived problems", "derived versions", "variations", "variants"
+- "MCQ version", "integer version", "subjective version"
+- "different formats", "other types", "alternative forms"
+- "generated from", "based on", "versions of"
+
+For questions about derived problems for a specific canonical problem, use get_derived_problems:
+- problem_id: required canonical problem ID (or use base_problem_ref for references)
+- status: optional filter ("draft", "accepted", "rejected")
+
+Problem references (use base_problem_ref instead of problem_id):
+- "most_recent_fetched" for the last problem shown (requires previous get_problems call)
+- "first_recent_fetched" for the first problem in last results
+- specific problem ID like "phy_123"
+
+Examples:
+- "Show derived problems for phy_123" -> {"tool": "get_derived_problems", "payload": {"problem_id": "phy_123"}}
+- "What derived problems exist for the last problem?" -> {"tool": "get_derived_problems", "payload": {"base_problem_ref": "most_recent_fetched"}}
+- "Show me all derived problems of last submitted problem" -> {"tool": "get_derived_problems", "payload": {"base_problem_ref": "most_recent_fetched"}}
+- "What variations exist for this problem?" -> {"tool": "get_derived_problems", "payload": {"base_problem_ref": "most_recent_fetched"}}
+- "Show MCQ versions of the first problem" -> {"tool": "get_derived_problems", "payload": {"base_problem_ref": "first_recent_fetched"}}
 
 If the user requests an ingest or other privileged action, return tool 'ingest' with the appropriate payload; the assistant will handle confirmation/queueing.
 Defaults you may assume when the user does not specify:
@@ -53,6 +85,18 @@ If user greets, respond with {"tool": "noop", "message": "..."}.
 For ingest you may include keys image, tex, subject, chapter, topics (array), tags (array), difficulty (int), id_template, generate (array).
 For get_problems you may include optional fields display (table/json/meta/ids) and columns (array of column names).
 For generate_derived include problem_id (or base_problem_ref), to_type, and any optional keys like use_llm, model, review, prompt_version.
+
+VALID DERIVED TYPES (to_type):
+- "mcq_single" (single correct MCQ)
+- "mcq_multi" (multiple correct MCQ)  
+- "integer_type" (integer answer)
+- "subjective_type" (descriptive answer)
+- "match_type" (column matching)
+- "assertion_reason" (assertion-reason format)
+
+Examples:
+- "Generate MCQ single for phy_123" -> {"tool": "generate_derived", "payload": {"problem_id": "phy_123", "to_type": "mcq_single"}}
+- "Create integer version with high accuracy" -> {"tool": "generate_derived", "payload": {"base_problem_ref": "most_recent_fetched", "to_type": "integer_type", "model": "gpt-5", "review": true}}
 For generate_variants include problem_id (or base_problem_ref), variant_strategy (data_change/context_change/concept_change/context_and_data/concept_calculus), variant_count (default 1, prefer <=5 unless the user insists), and optional keys notes/model/id_template.
 For ingest, when the user provides file paths with digits (e.g. Problem_1.png), convert them to image_template/tex_template by replacing digits with {n} and infer range when start/end numbers are mentioned.
 When the user references "the last problem" or similar, set "base_problem_ref": "most_recent_fetched" instead of repeating the ID.
@@ -112,7 +156,7 @@ def register_chat_command(cli):
                 if last_problem_ids:
                     payload_for_tool.setdefault("problem_id", last_problem_ids[0])
                     return True
-                click.secho("No previously fetched problems available.", fg="yellow")
+                click.secho("No previously fetched problems available. Please run 'get problems' first to fetch some problems.", fg="yellow")
                 return False
             if base_ref in last_problem_ids:
                 payload_for_tool.setdefault("problem_id", base_ref)
@@ -262,6 +306,24 @@ def register_chat_command(cli):
                     result = invoke_agent_tool("get_problems", payload_for_tool)
                     display_problems(result, mode=display_mode or "table", columns=display_columns)
                     last_problem_ids = [row.get("problem_id") for row in result.get("rows", []) if row.get("problem_id")]
+                elif tool_name == "get_derived_problems":
+                    payload_for_tool = dict(payload_data)
+                    if not _apply_problem_reference(payload_for_tool):
+                        continue
+                    if "problem_id" not in payload_for_tool:
+                        click.secho("Please specify which problem to use (problem_id).", fg="yellow")
+                        continue
+                    
+                    result = invoke_agent_tool("get_derived_problems", payload_for_tool)
+                    if result.get("rows"):
+                        click.secho(f"\nDerived problems for {result.get('canonical_id')}:", fg="cyan", bold=True)
+                        click.secho(f"Subject: {result.get('canonical_subject')}, Chapter: {result.get('canonical_chapter')}", fg="blue")
+                        
+                        # Display derived problems in a table
+                        derived_columns = ["derived_type", "version", "status", "stem", "answer", "has_solution"]
+                        display_problems({"rows": result.get("rows", [])}, mode="table", columns=derived_columns)
+                    else:
+                        click.secho(f"No derived problems found for {payload_for_tool.get('problem_id')}", fg="yellow")
                 elif tool_name == "generate_derived":
                     payload_for_tool = dict(payload_data)
                     if not _apply_problem_reference(payload_for_tool):

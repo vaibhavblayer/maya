@@ -1,0 +1,45 @@
+problem_id: phy_mechanics_001_mcq_single
+type: derived
+parent_id: phy_mechanics_001
+derived_type: MCQ_SINGLE
+subject: PHYSICS
+chapter: "Mechanics - Kinematics"
+topics:
+  - "Projectile Motion"
+  - "Kinematic Equations"
+difficulty: 2
+tags:
+  - "mcq"
+  - "projectile"
+  - "time_of_flight"
+  - "multiple_choice"
+created_at: "2024-01-15T11:00:00Z"
+created_by: "maya_generator"
+generation_model: "gpt-4"
+generation_timestamp: "2024-01-15T11:00:00Z"
+status: "approved"
+
+mcq_details:
+  correct_answer: "B"
+  options:
+    A: "1.4 s"
+    B: "2.0 s"
+    C: "2.5 s"
+    D: "3.1 s"
+    E: "4.2 s"
+  
+distractor_analysis:
+  A: "Common error using g=10 with calculation mistakes"
+  B: "Correct answer using proper kinematic equation"
+  C: "Error including horizontal velocity in vertical motion"
+  D: "Wrong kinematic equation applied"
+  E: "Major conceptual error in approach"
+
+learning_objectives:
+  - "Apply kinematic equations to find time of flight"
+  - "Recognize that horizontal motion doesn't affect time of flight"
+  - "Use appropriate values for gravitational acceleration"
+
+assessment_focus: "time_of_flight_calculation"
+cognitive_level: "application"
+estimated_time: 3  # minutes

@@ -1,0 +1,201 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="jumbotron bg-light p-5 rounded mb-4">
+            <h1 class="display-4">{{ config.site_title }}</h1>
+            <p class="lead">{{ config.description }}</p>
+            <hr class="my-4">
+            <p>This repository contains <strong>{{ total_problems }}</strong> mathematical problems organized in a structured format.</p>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Canonical Problems</h5>
+            </div>
+            <div class="card-body">
+                <h2 class="text-primary">{{ canonical_problems|length }}</h2>
+                <p class="card-text">Original problems that serve as the foundation for derived problems and variants.</p>
+                {% if canonical_problems %}
+                <div class="list-group list-group-flush">
+                    {% for problem in canonical_problems[:5] %}
+                    <a href="{{ config.base_url }}/problems/{{ problem['problem_id'] }}.html" 
+                       class="list-group-item list-group-item-action">
+                        <div class="d-flex w-100 justify-content-between">
+                            <h6 class="mb-1">{{ problem['problem_id'] }}</h6>
+                            {% if problem['difficulty'] %}
+                            <small class="badge bg-secondary">Level {{ problem['difficulty'] }}</small>
+                            {% endif %}
+                        </div>
+                        {% if problem['subject'] %}
+                        <small class="text-muted">{{ problem['subject'] }}</small>
+                        {% endif %}
+                    </a>
+                    {% endfor %}
+                    {% if canonical_problems|length > 5 %}
+                    <div class="list-group-item text-center">
+                        <small class="text-muted">... and {{ canonical_problems|length - 5 }} more</small>
+                    </div>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Derived Problems</h5>
+            </div>
+            <div class="card-body">
+                <h2 class="text-success">{{ derived_problems|length }}</h2>
+                <p class="card-text">Problems derived from canonical problems in different formats (MCQ, integer, etc.).</p>
+                {% if derived_problems %}
+                <div class="list-group list-group-flush">
+                    {% for problem in derived_problems[:5] %}
+                    <a href="{{ config.base_url }}/problems/{{ problem['problem_id'] }}.html" 
+                       class="list-group-item list-group-item-action">
+                        <div class="d-flex w-100 justify-content-between">
+                            <h6 class="mb-1">{{ problem['problem_id'] }}</h6>
+                            {% if problem['difficulty'] %}
+                            <small class="badge bg-secondary">Level {{ problem['difficulty'] }}</small>
+                            {% endif %}
+                        </div>
+                        {% if problem['subject'] %}
+                        <small class="text-muted">{{ problem['subject'] }}</small>
+                        {% endif %}
+                    </a>
+                    {% endfor %}
+                    {% if derived_problems|length > 5 %}
+                    <div class="list-group-item text-center">
+                        <small class="text-muted">... and {{ derived_problems|length - 5 }} more</small>
+                    </div>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Variant Problems</h5>
+            </div>
+            <div class="card-body">
+                <h2 class="text-warning">{{ variant_problems|length }}</h2>
+                <p class="card-text">Variations of canonical problems with different contexts or numerical values.</p>
+                {% if variant_problems %}
+                <div class="list-group list-group-flush">
+                    {% for problem in variant_problems[:5] %}
+                    <a href="{{ config.base_url }}/problems/{{ problem['problem_id'] }}.html" 
+                       class="list-group-item list-group-item-action">
+                        <div class="d-flex w-100 justify-content-between">
+                            <h6 class="mb-1">{{ problem['problem_id'] }}</h6>
+                            {% if problem['difficulty'] %}
+                            <small class="badge bg-secondary">Level {{ problem['difficulty'] }}</small>
+                            {% endif %}
+                        </div>
+                        {% if problem['subject'] %}
+                        <small class="text-muted">{{ problem['subject'] }}</small>
+                        {% endif %}
+                    </a>
+                    {% endfor %}
+                    {% if variant_problems|length > 5 %}
+                    <div class="list-group-item text-center">
+                        <small class="text-muted">... and {{ variant_problems|length - 5 }} more</small>
+                    </div>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if config.enable_search %}
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Search Problems</h5>
+            </div>
+            <div class="card-body">
+                <div class="input-group">
+                    <input type="text" class="form-control" id="searchInput" 
+                           placeholder="Search problems by ID, subject, or topic...">
+                    <button class="btn btn-outline-secondary" type="button" id="searchButton">Search</button>
+                </div>
+                <div id="searchResults" class="mt-3"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const searchInput = document.getElementById('searchInput');
+    const searchButton = document.getElementById('searchButton');
+    const searchResults = document.getElementById('searchResults');
+    
+    async function performSearch() {
+        const query = searchInput.value.trim().toLowerCase();
+        if (!query) {
+            searchResults.innerHTML = '';
+            return;
+        }
+        
+        try {
+            const response = await fetch('{{ config.base_url }}/api/problems.json');
+            const problems = await response.json();
+            
+            const filtered = problems.filter(problem => 
+                problem.problem_id.toLowerCase().includes(query) ||
+                (problem.subject && problem.subject.toLowerCase().includes(query)) ||
+                (problem.topics && problem.topics.some(topic => topic.toLowerCase().includes(query))) ||
+                (problem.tags && problem.tags.some(tag => tag.toLowerCase().includes(query)))
+            );
+            
+            if (filtered.length === 0) {
+                searchResults.innerHTML = '<p class="text-muted">No problems found matching your search.</p>';
+                return;
+            }
+            
+            let html = '<div class="list-group">';
+            filtered.forEach(problem => {
+                html += `
+                    <a href="{{ config.base_url }}/problems/${problem.problem_id}.html" 
+                       class="list-group-item list-group-item-action">
+                        <div class="d-flex w-100 justify-content-between">
+                            <h6 class="mb-1">${problem.problem_id}</h6>
+                            <small class="badge bg-primary">${problem.type}</small>
+                        </div>
+                        ${problem.subject ? `<p class="mb-1">${problem.subject}</p>` : ''}
+                        ${problem.topics ? `<small class="text-muted">Topics: ${problem.topics.join(', ')}</small>` : ''}
+                    </a>
+                `;
+            });
+            html += '</div>';
+            
+            searchResults.innerHTML = html;
+        } catch (error) {
+            searchResults.innerHTML = '<p class="text-danger">Error performing search.</p>';
+        }
+    }
+    
+    searchButton.addEventListener('click', performSearch);
+    searchInput.addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+            performSearch();
+        }
+    });
+});
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,221 @@
+{
+  "timestamp": "20251018_231221",
+  "input_metadata": {
+    "input_type": "latex_only",
+    "image_path": null,
+    "latex_path": "demo_content/src/src_tex/problem_1.tex",
+    "processing_method": "Direct LaTeX \u2192 Unified Pipeline"
+  },
+  "canonical": {
+    "subject": "physics",
+    "chapter": "Rotational Motion",
+    "topics": [
+      "Angular momentum",
+      "Conservation of angular momentum and applications"
+    ],
+    "difficulty": 1,
+    "tags": [
+      "angular momentum",
+      "kepler's laws",
+      "central force",
+      "areal velocity",
+      "conservation laws"
+    ],
+    "concepts": [
+      "Kepler's second law",
+      "central force (radial force)",
+      "torque equals zero for central force",
+      "conservation of angular momentum",
+      "areal velocity = L/(2m)"
+    ],
+    "statement_text": "Kepler's second law is based on\n(a) Newton's first law\n(b) Newton's second law\n(c) special theory of relativity\n(d) conservation of angular momentum",
+    "statement_latex": "\\item Kepler's second law is based on\n\\begin{tasks}(2)\n\\task Newton's first law\n\\task Newton's second law\n\\task special theory of relativity\n\\task conservation of angular momentum \\ans\n\\end{tasks}",
+    "original_type": "mcq_single",
+    "has_diagram": false,
+    "diagram_description": null,
+    "tikz_code": null,
+    "solution_approach": "Show that for a central force torque is zero, so angular momentum is conserved; relate areal velocity to angular momentum to obtain Kepler's second law.",
+    "solution_steps": [
+      "Kepler's second law states that the radius vector sweeps equal areas in equal times giving dA/dt = k.",
+      "Angular momentum is L = r \u00d7 p.",
+      "For a central force F = f(r) r\u0302, the torque \u03c4 = r \u00d7 F = 0, thus dL/dt = 0.",
+      "Hence angular momentum is constant and the areal velocity is dA/dt = L/(2m).",
+      "Therefore, the correct option is (d)."
+    ],
+    "solution_latex": "\\begin{solution}\n\\begin{align*}\n    \\intertext{Kepler's second law states that the radius vector sweeps equal areas in equal times giving $\\frac{dA}{dt}=k$.}\n    \\vec{L}&=\\vec{r}\\times\\vec{p}\\\\\n    \\intertext{For a central force $\\vec{F}=f(r)\\hat{r}$, the torque $\\vec{\\tau}=\\vec{r}\\times\\vec{F}=0$, thus}\n    \\frac{d\\vec{L}}{dt}&=0\\\\\n    \\intertext{Hence angular momentum is constant and the areal velocity is}\n    \\frac{dA}{dt}&=\\frac{L}{2m}\\\\\n    \\intertext{Therefore, the correct option is (d).}\n\\end{align*}\n\\end{solution}",
+    "answer_data": {
+      "correct_option": "d",
+      "options": {
+        "a": "Newton's first law",
+        "b": "Newton's second law",
+        "c": "special theory of relativity",
+        "d": "conservation of angular momentum"
+      }
+    },
+    "source_file": null,
+    "quality_score": 0.0
+  },
+  "derived_count": 5,
+  "derived_problems": {
+    "mcq_single": {
+      "problem_type": "mcq_single",
+      "problem_text": "Kepler's second law (equal areas in equal times) is based on which principle?",
+      "latex_output": "\\documentclass[12pt]{article}\n\\usepackage{amsmath,amssymb}\n\\usepackage[margin=1in]{geometry}\n\\usepackage{enumitem}\n\\begin{document}\n\\section*{Multiple Choice Question}\n\\textbf{Problem:} Kepler's second law (equal areas in equal times) is based on which principle?\n\\begin{enumerate}[label=(\\Alph*)]\n  \\item Newton's first law\n  \\item Newton's second law\n  \\item special theory of relativity\n  \\item conservation of angular momentum\n\\end{enumerate}\n\n\\vspace{0.5em}\n\\textbf{Correct Answer:} (D)\n\n\\section*{Solution}\n\\begin{align*}\n\\intertext{Kepler's second law states that the radius vector sweeps equal areas in equal times giving $\\frac{dA}{dt}=k$.}\n\\vec{L}&=\\vec{r}\\times\\vec{p}\\\\\n\\intertext{For a central force $\\vec{F}=f(r)\\hat{r}$, the torque $\\vec{\\tau}=\\vec{r}\\times\\vec{F}=0$, thus}\n\\frac{d\\vec{L}}{dt}&=0\\\\\n\\intertext{Hence angular momentum is constant and the areal velocity is}\n\\frac{dA}{dt}&=\\frac{L}{2m}\\\\\n\\intertext{Therefore, the correct option is (D).}\n\\end{align*}\n\\end{document}",
+      "options": {
+        "A": "Newton's first law",
+        "B": "Newton's second law",
+        "C": "special theory of relativity",
+        "D": "conservation of angular momentum"
+      },
+      "correct_answer": "D",
+      "problem_diagram": false,
+      "tikz_code": null,
+      "solutions": [
+        {
+          "method_name": "LLM Generated Method",
+          "idea": "For a central force, the torque is zero, so angular momentum is conserved. Conservation of angular momentum implies constant areal velocity, dA/dt = L/(2m), which is Kepler's second law.",
+          "latex_content": "\\begin{align*}\n\\intertext{Kepler's second law states that the radius vector sweeps equal areas in equal times giving $\\frac{dA}{dt}=k$.}\n\\vec{L}&=\\vec{r}\\times\\vec{p}\\\\\n\\intertext{For a central force $\\vec{F}=f(r)\\hat{r}$, the torque $\\vec{\\tau}=\\vec{r}\\times\\vec{F}=0$, thus}\n\\frac{d\\vec{L}}{dt}&=0\\\\\n\\intertext{Hence angular momentum is constant and the areal velocity is}\n\\frac{dA}{dt}&=\\frac{L}{2m}\\\\\n\\intertext{Therefore, the correct option is (D).}\n\\end{align*}",
+          "solution_diagram": false,
+          "tikz_code": null
+        }
+      ],
+      "concept_explanation": "For a central force, the torque is zero, so angular momentum is conserved. Conservation of angular momentum implies constant areal velocity, dA/dt = L/(2m), which is Kepler's second law.",
+      "validation_result": {
+        "syntax_valid": true,
+        "compiles": true,
+        "content_complete": true,
+        "tikz_valid": true,
+        "preview_path": "/var/folders/xz/plqphnfx0r9fby2s__83kvy80000gn/T/maya_latex_validation/test_-7284323678169406449.pdf",
+        "errors": []
+      }
+    },
+    "mcq_multi": {
+      "problem_type": "mcq_multi",
+      "problem_text": "Kepler's second law states that the radius vector sweeps equal areas in equal times. Which fundamental principle underlies this law for motion under a central force? Choose the correct option.",
+      "latex_output": "\\documentclass[12pt]{article}\n\\usepackage{amsmath,amssymb}\n\\usepackage{enumitem}\n\\begin{document}\n\\section*{Rotational Motion: MCQ}\n\\textbf{Problem.} Kepler's second law states that the radius vector sweeps equal areas in equal times. Which fundamental principle underlies this law for motion under a central force? Choose the correct option.\n\n\\vspace{0.5em}\n\\noindent\\textbf{Options}\n\\begin{enumerate}[label=\\Alph*.]\n\\item Newton's first law\n\\item Newton's second law\n\\item special theory of relativity\n\\item conservation of angular momentum\n\\end{enumerate}\n\n\\vspace{0.5em}\n\\noindent\\textbf{Answer:} D\n\n\\vspace{0.5em}\n\\noindent\\textbf{Solution.}\n\\begin{align*}\n\\intertext{Kepler's second law states that the radius vector sweeps equal areas in equal times, giving \\(\\frac{dA}{dt}=k\\).}\n\\vec{L} \n&= \\vec{r} \\times \\vec{p} \\\\\n\\intertext{For a central force \\(\\vec{F}=f(r)\\hat{r}\\), the torque \\(\\vec{\\tau}=\\vec{r}\\times\\vec{F}=0\\), thus}\n\\frac{d\\vec{L}}{dt} \n&= 0 \\\\\n\\intertext{Hence angular momentum is constant and the areal velocity is}\n\\frac{dA}{dt} \n&= \\frac{L}{2m} \\\\\n\\intertext{Therefore, the correct option is (D).}\n\\end{align*}\n\n\\vspace{0.5em}\n\\noindent\\textbf{Concept Explanation.} Under a central force, the torque about the force center is zero, so angular momentum is conserved. A constant angular momentum implies constant areal velocity, which is Kepler's second law.\n\n\\end{document}",
+      "options": {
+        "A": "Newton's first law",
+        "B": "Newton's second law",
+        "C": "special theory of relativity",
+        "D": "conservation of angular momentum"
+      },
+      "correct_answer": "D",
+      "problem_diagram": false,
+      "tikz_code": null,
+      "solutions": [
+        {
+          "method_name": "LLM Generated Method",
+          "idea": "Under a central force, the torque about the force center is zero, so angular momentum is conserved. A constant angular momentum implies a constant areal velocity, which is precisely Kepler's second law.",
+          "latex_content": "Kepler's second law asserts equal areas are swept in equal times, i.e., the areal velocity is constant.\n\\[\n\\frac{dA}{dt} = k\n\\]\nConsider the angular momentum:\n\\[\n\\vec{L} = \\vec{r} \\times \\vec{p}\n\\]\nFor motion under a central force, \\(\\vec{F} = f(r)\\,\\hat{r}\\). The torque about the origin is\n\\[\n\\vec{\\tau} = \\vec{r} \\times \\vec{F} = 0 \\; \\Rightarrow \\; \\frac{d\\vec{L}}{dt} = 0\n\\]\nThus \\(\\vec{L}\\) is conserved. For planar motion, the areal velocity relates to angular momentum as\n\\[\n\\frac{dA}{dt} = \\frac{L}{2m} = \\text{constant}\n\\]\nHence, Kepler's second law is a direct consequence of the conservation of angular momentum. Therefore, the correct option is (D).",
+          "solution_diagram": false,
+          "tikz_code": null
+        }
+      ],
+      "concept_explanation": "Under a central force, the torque about the force center is zero, so angular momentum is conserved. A constant angular momentum implies a constant areal velocity, which is precisely Kepler's second law.",
+      "validation_result": {
+        "syntax_valid": true,
+        "compiles": true,
+        "content_complete": true,
+        "tikz_valid": true,
+        "preview_path": "/var/folders/xz/plqphnfx0r9fby2s__83kvy80000gn/T/maya_latex_validation/test_3220290329531661151.pdf",
+        "errors": []
+      }
+    },
+    "integer_type": {
+      "problem_type": "integer_type",
+      "problem_text": "Identify the physical principle that underlies Kepler's second law (equal areas in equal times) for planetary motion.",
+      "latex_output": "\\documentclass[12pt]{article}\n\\usepackage{amsmath,amssymb}\n\\usepackage[margin=1in]{geometry}\n\\begin{document}\n\\section*{Rotational Motion: Kepler's Second Law}\n\\textbf{Problem.} Identify the physical principle that underlies Kepler's second law (equal areas in equal times) for planetary motion.\n\n\\vspace{0.5em}\n\\textbf{Options:}\n\\begin{enumerate}\n  \\item (A) Newton's first law\n  \\item (B) Newton's second law\n  \\item (C) special theory of relativity\n  \\item (D) conservation of angular momentum\n\\end{enumerate}\n\n\\vspace{0.5em}\n\\textbf{Answer:} D\n\n\\vspace{0.5em}\n\\textbf{Solution.}\n\\begin{align*}\n\\intertext{Kepler's second law states that the radius vector sweeps equal areas in equal times, so \\(\\frac{dA}{dt}=k\\) for some constant \\(k\\).}\n\\vec{L} \\/&= \\vec{r} \\times \\vec{p} \\\\\n\\intertext{For a central force \\(\\vec{F} = f(r)\\,\\hat{r}\\), the torque is \\(\\vec{\\tau} = \\vec{r} \\times \\vec{F} = 0\\), hence}\n\\frac{d\\vec{L}}{dt} \\/&= 0 \\\\\n\\intertext{Therefore \\(\\vec{L}\\) is constant, and the areal velocity is}\n\\frac{dA}{dt} \\/&= \\frac{L}{2m} \\\\\n\\intertext{which is constant. Thus, Kepler's second law follows from the conservation of angular momentum.}\n\\end{align*}\n\n\\vspace{0.5em}\n\\textbf{Concept Explanation.} A planet moving under a central force experiences zero torque about the focus, so angular momentum is conserved. Constant angular momentum implies constant areal velocity, \\(\\frac{dA}{dt}=\\frac{L}{2m}\\), which is precisely Kepler's second law.\n\n\\end{document}",
+      "options": {
+        "A": "Newton's first law",
+        "B": "Newton's second law",
+        "C": "special theory of relativity",
+        "D": "conservation of angular momentum"
+      },
+      "correct_answer": "D",
+      "problem_diagram": false,
+      "tikz_code": null,
+      "solutions": [
+        {
+          "method_name": "LLM Generated Method",
+          "idea": "Under a central force, the torque about the force center is zero, so angular momentum is conserved. Constant angular momentum implies constant areal velocity (dA/dt = L/(2m)), which is Kepler's second law.",
+          "latex_content": "\\begin{align*}\n\\intertext{Kepler's second law states that the radius vector sweeps equal areas in equal times, so \\(\\frac{dA}{dt}=k\\) for some constant \\(k\\).}\n\\vec{L} \\/&= \\vec{r} \\times \\vec{p} \\\\\n\\intertext{For a central force \\(\\vec{F} = f(r)\\,\\hat{r}\\), the torque is \\(\\vec{\\tau} = \\vec{r} \\times \\vec{F} = 0\\), hence}\n\\frac{d\\vec{L}}{dt} \\/&= 0 \\\\\n\\intertext{Therefore \\(\\vec{L}\\) is constant, and the areal velocity is}\n\\frac{dA}{dt} \\/&= \\frac{L}{2m} \\\\\n\\intertext{which is constant. Thus, Kepler's second law follows from the conservation of angular momentum. The correct option is (D).}\n\\end{align*}",
+          "solution_diagram": false,
+          "tikz_code": null
+        }
+      ],
+      "concept_explanation": "Under a central force, the torque about the force center is zero, so angular momentum is conserved. Constant angular momentum implies constant areal velocity (dA/dt = L/(2m)), which is Kepler's second law.",
+      "validation_result": {
+        "syntax_valid": true,
+        "compiles": true,
+        "content_complete": true,
+        "tikz_valid": true,
+        "preview_path": "/var/folders/xz/plqphnfx0r9fby2s__83kvy80000gn/T/maya_latex_validation/test_-2984181336109049513.pdf",
+        "errors": []
+      }
+    },
+    "match_type": {
+      "problem_type": "match_type",
+      "problem_text": "Match-type prompt: Identify the principle that Kepler's second law (equal areas swept in equal times) is based on by selecting the correct option.",
+      "latex_output": "\\documentclass[12pt]{article}\n\\usepackage{amsmath,amssymb}\n\\usepackage[margin=1in]{geometry}\n\\begin{document}\n\\textbf{Match-type Question:}\\\\\nIdentify the principle that Kepler's second law (equal areas swept in equal times) is based on by selecting the correct option.\n\n\\vspace{0.5em}\n\\textbf{Options:}\n\\begin{enumerate}\n  \\item[(A)] Newton's first law\n  \\item[(B)] Newton's second law\n  \\item[(C)] special theory of relativity\n  \\item[(D)] conservation of angular momentum\n\\end{enumerate}\n\n\\vspace{0.5em}\n\\textbf{Solution:}\n\\begin{align*}\n    \\intertext{Kepler's second law states that the radius vector sweeps equal areas in equal times, i.e., $\\frac{dA}{dt}=k$.}\n    \\vec{L} &= \\vec{r} \\times \\vec{p} \\\\\n    \\intertext{For a central force $\\vec{F} = f(r)\\,\\hat{r}$, the torque is $\\vec{\\tau} = \\vec{r} \\times \\vec{F} = 0$. Hence}\n    \\frac{d\\vec{L}}{dt} &= 0 \\\\\n    \\intertext{Therefore, angular momentum is conserved, and the areal velocity is}\n    \\frac{dA}{dt} &= \\frac{L}{2m} \\\\\n    \\intertext{which is constant. Hence, Kepler's second law follows from the conservation of angular momentum.}\n\\end{align*}\n\n\\textbf{Correct Answer:} D\n\n\\vspace{0.5em}\n\\textbf{Concept Explanation:} For motion under a central force, the torque about the center is zero, so angular momentum is conserved. This directly yields constant areal velocity ($\\frac{dA}{dt} = \\frac{L}{2m}$), which is Kepler's second law.\n\\end{document}",
+      "options": {
+        "A": "Newton's first law",
+        "B": "Newton's second law",
+        "C": "special theory of relativity",
+        "D": "conservation of angular momentum"
+      },
+      "correct_answer": "D",
+      "problem_diagram": false,
+      "tikz_code": null,
+      "solutions": [
+        {
+          "method_name": "LLM Generated Method",
+          "idea": "For motion under a central force, the torque about the force center is zero, implying conserved angular momentum. Constant angular momentum leads to constant areal velocity (equal areas in equal times), which is Kepler's second law.",
+          "latex_content": "\\begin{align*}\n    \\intertext{Kepler's second law states that the radius vector sweeps equal areas in equal times, i.e., $\\frac{dA}{dt}=k$.}\n    \\vec{L} &= \\vec{r} \\times \\vec{p} \\\\\n    \\intertext{For a central force $\\vec{F} = f(r)\\,\\hat{r}$, the torque is $\\vec{\\tau} = \\vec{r} \\times \\vec{F} = 0$. Hence}\n    \\frac{d\\vec{L}}{dt} &= 0 \\\\\n    \\intertext{Therefore, angular momentum is conserved, and the areal velocity is}\n    \\frac{dA}{dt} &= \\frac{L}{2m} \\\\\n    \\intertext{which is constant. Hence, Kepler's second law follows from the conservation of angular momentum. The correct option is (D).}\n\\end{align*}",
+          "solution_diagram": false,
+          "tikz_code": null
+        }
+      ],
+      "concept_explanation": "For motion under a central force, the torque about the force center is zero, implying conserved angular momentum. Constant angular momentum leads to constant areal velocity (equal areas in equal times), which is Kepler's second law.",
+      "validation_result": {
+        "syntax_valid": true,
+        "compiles": true,
+        "content_complete": true,
+        "tikz_valid": true,
+        "preview_path": "/var/folders/xz/plqphnfx0r9fby2s__83kvy80000gn/T/maya_latex_validation/test_1766567175362325234.pdf",
+        "errors": []
+      }
+    },
+    "subjective_type": {
+      "problem_type": "subjective_type",
+      "problem_text": "Kepler's second law states that the radius vector sweeps equal areas in equal times, i.e., $\\frac{dA}{dt}=k$. Identify the fundamental physical principle on which this law is based. Choose the correct option.",
+      "latex_output": "\\documentclass[12pt]{article}\n\\usepackage{amsmath,amssymb}\n\\usepackage{enumitem}\n\\usepackage[margin=1in]{geometry}\n\\begin{document}\n\\section*{Problem}\nKepler's second law states that the radius vector sweeps equal areas in equal times, i.e., $\\frac{dA}{dt}=k$. Identify the fundamental physical principle on which this law is based. Choose the correct option.\n\\begin{enumerate}[label=(\\Alph*)]\n\\item Newton's first law\n\\item Newton's second law\n\\item special theory of relativity\n\\item conservation of angular momentum\n\\end{enumerate}\n\\section*{Solution}\n\\begin{align*}\n\\intertext{Kepler's second law states that the radius vector sweeps equal areas in equal times giving $\\frac{dA}{dt}=k$.}\n\\vec{L}&=\\vec{r}\\times\\vec{p}\\\\\n\\intertext{For a central force $\\vec{F}=f(r)\\hat{r}$, the torque $\\vec{\\tau}=\\vec{r}\\times\\vec{F}=0$, thus}\n\\frac{d\\vec{L}}{dt}&=0\\\\\n\\intertext{Hence angular momentum is constant and the areal velocity is}\n\\frac{dA}{dt}&=\\frac{L}{2m}\n\\end{align*}\n\\noindent Therefore, the correct option is (D): conservation of angular momentum.\n\\section*{Answer}\nD\n\\section*{Concept Explanation}\nKepler's second law follows from motion under a central force where the torque is zero ($\\vec{\\tau}=\\vec{r}\\times\\vec{F}=0$). Zero torque implies conservation of angular momentum ($\\tfrac{d\\vec{L}}{dt}=0$), which leads to constant areal velocity, $\\tfrac{dA}{dt}=\\tfrac{L}{2m}$.\n\\end{document}",
+      "options": {
+        "A": "Newton's first law",
+        "B": "Newton's second law",
+        "C": "special theory of relativity",
+        "D": "conservation of angular momentum"
+      },
+      "correct_answer": "D",
+      "problem_diagram": false,
+      "tikz_code": null,
+      "solutions": [
+        {
+          "method_name": "LLM Generated Method",
+          "idea": "Kepler's second law follows from motion under a central force where the torque is zero ($\\vec{\\tau}=\\vec{r}\\times\\vec{F}=0$). Zero torque implies conservation of angular momentum ($\\tfrac{d\\vec{L}}{dt}=0$), which leads to constant areal velocity, $\\tfrac{dA}{dt}=\\tfrac{L}{2m}$.",
+          "latex_content": "\\begin{align*}\n\\intertext{Kepler's second law states that the radius vector sweeps equal areas in equal times giving $\\frac{dA}{dt}=k$.}\n\\vec{L}&=\\vec{r}\\times\\vec{p}\\\\\n\\intertext{For a central force $\\vec{F}=f(r)\\hat{r}$, the torque $\\vec{\\tau}=\\vec{r}\\times\\vec{F}=0$, thus}\n\\frac{d\\vec{L}}{dt}&=0\\\\\n\\intertext{Hence angular momentum is constant and the areal velocity is}\n\\frac{dA}{dt}&=\\frac{L}{2m}\\\\\n\\intertext{Therefore, the correct option is (D).}\n\\end{align*}",
+          "solution_diagram": false,
+          "tikz_code": null
+        }
+      ],
+      "concept_explanation": "Kepler's second law follows from motion under a central force where the torque is zero ($\\vec{\\tau}=\\vec{r}\\times\\vec{F}=0$). Zero torque implies conservation of angular momentum ($\\tfrac{d\\vec{L}}{dt}=0$), which leads to constant areal velocity, $\\tfrac{dA}{dt}=\\tfrac{L}{2m}$.",
+      "validation_result": {
+        "syntax_valid": true,
+        "compiles": true,
+        "content_complete": true,
+        "tikz_valid": true,
+        "preview_path": "/var/folders/xz/plqphnfx0r9fby2s__83kvy80000gn/T/maya_latex_validation/test_7009507541536784274.pdf",
+        "errors": []
+      }
+    }
+  }
+}

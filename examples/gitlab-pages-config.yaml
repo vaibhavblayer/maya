@@ -1,0 +1,40 @@
+# Example GitLab Pages configuration for Maya repositories
+# Place this file at .maya/web_config.yaml in your repository
+
+site_title: "My Maya Problem Repository"
+description: "A collection of mathematical problems for education and practice"
+base_url: "https://username.gitlab.io/repository-name"
+theme: "gitlab"
+
+# Features
+enable_api: true
+enable_search: true
+show_solutions: false  # Hide solutions in public deployment
+
+# GitLab Pages specific settings
+gitlab_pages:
+  output_dir: "public"
+  ci_file: ".gitlab-ci.yml"
+  
+# Site customization
+navigation:
+  - title: "Home"
+    url: "/"
+  - title: "Problems"
+    url: "/problems/"
+  - title: "API"
+    url: "/api/problems.json"
+
+# Custom CSS/JS (optional)
+custom_css: |
+  .problem-card {
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+  }
+
+custom_js: |
+  // Custom JavaScript for enhanced functionality
+  console.log('Maya repository loaded');
+
+# Site metadata
+author: "Your Name"
+keywords: ["mathematics", "problems", "education", "maya"]

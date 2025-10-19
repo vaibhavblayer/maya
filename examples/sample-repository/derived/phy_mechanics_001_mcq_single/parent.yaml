@@ -1,0 +1,22 @@
+parent_id: phy_mechanics_001
+relationship_type: derived
+derived_type: MCQ_SINGLE
+generation_method: "ai_assisted"
+generation_model: "gpt-4"
+generation_timestamp: "2024-01-15T11:00:00Z"
+prompt_version: "v1.2"
+
+transformation_notes: |
+  Converted the multi-part calculation problem into a focused MCQ
+  testing time of flight calculation. Simplified to test core concept
+  while maintaining appropriate difficulty level.
+
+focus_area: "time_of_flight"
+simplified_aspects:
+  - "Removed horizontal distance calculation"
+  - "Removed velocity components calculation"
+  - "Focused on single kinematic equation application"
+
+pedagogical_intent: |
+  Test student understanding of vertical motion independence
+  and proper application of kinematic equations for projectile motion.

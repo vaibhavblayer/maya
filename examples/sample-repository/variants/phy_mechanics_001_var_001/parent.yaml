@@ -1,0 +1,42 @@
+parent_id: phy_mechanics_001
+relationship_type: variant
+variant_strategy: NUMERICAL
+generation_method: "ai_assisted"
+generation_model: "gpt-4"
+generation_timestamp: "2024-01-15T12:00:00Z"
+variant_number: 1
+
+transformation_details:
+  strategy_type: "numerical"
+  parameter_changes:
+    height:
+      original: 20  # meters
+      variant: 45   # meters
+      change_factor: 2.25
+    initial_velocity:
+      original: 15  # m/s
+      variant: 12   # m/s
+      change_factor: 0.8
+  
+  preserved_elements:
+    - "Problem structure and approach"
+    - "Solution methodology"
+    - "Learning objectives"
+    - "Difficulty level"
+    - "Conceptual framework"
+
+pedagogical_rationale: |
+  This numerical variant maintains the same conceptual challenge
+  while providing different numerical values for practice.
+  The increased height and decreased horizontal velocity create
+  a different trajectory profile while testing the same physics
+  principles and mathematical skills.
+
+solution_verification:
+  time_of_flight_calculation: |
+    t = sqrt(2h/g) = sqrt(2*45/9.8) = sqrt(9.18) = 3.03 s
+  horizontal_distance_calculation: |
+    x = v_x * t = 12 * 3.03 = 36.4 m
+  final_velocity_calculation: |
+    v_y = gt = 9.8 * 3.03 = 29.7 m/s
+    v = sqrt(v_x^2 + v_y^2) = sqrt(12^2 + 29.7^2) = 30.1 m/s

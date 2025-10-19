@@ -15,7 +15,7 @@ from maya.core.latex_pipeline import (
     DerivedProblemOutput,
     ValidationResult
 )
-from maya.core.enhanced_schemas import (
+from maya.core.schemas import (
     EnhancedProblemMetadata,
     LaTeXContent,
     AnswerStructure,

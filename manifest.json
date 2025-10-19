@@ -145,6 +145,52 @@
       }
     },
     {
+      "name": "get_derived_problems",
+      "description": "Get all derived problems for a specific canonical problem, optionally filtered by status.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "problem_id": {
+            "type": "string",
+            "description": "The canonical problem ID to get derived problems for"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["draft", "accepted", "rejected"],
+            "description": "Optional filter by derived problem status"
+          }
+        },
+        "required": ["problem_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "canonical_id": {"type": "string"},
+          "canonical_subject": {"type": "string"},
+          "canonical_chapter": {"type": "string"},
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "problem_id": {"type": "string"},
+                "derived_type": {"type": "string"},
+                "version": {"type": "integer"},
+                "status": {"type": "string"},
+                "created_at": {"type": "string"},
+                "stem": {"type": "string"},
+                "answer": {"type": "string"},
+                "has_solution": {"type": "boolean"},
+                "prompt_version": {"type": "string"}
+              }
+            }
+          },
+          "total": {"type": "integer"},
+          "returned": {"type": "integer"}
+        }
+      }
+    },
+    {
       "name": "generate_derived",
       "description": "Generate a derived version (e.g., MCQ, integer) of a canonical problem. Can either supply JSON payload or ask Maya to call the LLM.",
       "input_schema": {

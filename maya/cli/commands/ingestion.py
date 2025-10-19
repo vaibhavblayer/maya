@@ -267,11 +267,11 @@ def ingest_tex(
         configure_engine()
     _init_db()
     
-    # Import enhanced workflow
-    from maya.core.enhanced_ingestion import EnhancedIngestionWorkflow
+    # Import multi-modal processor
+    from maya.core.multimodal_pipeline import MultiModalProcessor, MultiModalInput, InputType
     
     tracker = get_status_tracker()
-    workflow = EnhancedIngestionWorkflow(chat_mode=chat_mode)
+    workflow = IngestionWorkflow()
     
     # Handle directory vs single file
     if tex_path.is_dir():

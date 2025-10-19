@@ -454,10 +454,25 @@ class LLMProcessor:
             schemas.ProblemFormType.MATCH_TYPE: """
             Match Type Format:
             - Keep the SAME physics content and concepts
-            - Create two columns to match
-            - Column A: Physical quantities, concepts, or formulas (P, Q, R, S)
-            - Column B: Values, units, applications, or definitions (1, 2, 3, 4)
-            - "Match the following" or "Match Column A with Column B"
+            - Create table-based matching with proper LaTeX table structure
+            - Use \\begin{center}\\begin{table}[h]\\centering\\begin{tabular} format
+            - Column I: Physical quantities, concepts, or formulas (A, B, C, D)
+            - Column II: Values, units, applications, or definitions (P, Q, R)
+            - Options show matching combinations like (A)→Q, (B)→P, (C)→R, (D)→P,R
+            - Include proper table formatting with \\hline and column specifications
+            - Use tasks package for options with proper arrow notation
+            """,
+            
+            schemas.ProblemFormType.COMPREHENSION: """
+            Comprehension/Paragraph Format:
+            - Keep the SAME physics content and concepts
+            - Create a descriptive passage or situation (Passage I, II, etc.)
+            - Include diagrams using TikZ if needed (speed-time graphs, etc.)
+            - Follow with 2-4 related MCQ single correct problems
+            - Each sub-problem should be numbered and use tasks package
+            - Include detailed solutions for each sub-problem
+            - Use \\item[] for passage header and \\item for each question
+            - Maintain coherent narrative throughout the passage
             """
         }
         
@@ -757,6 +772,169 @@ class EnhancedLaTeXPipeline:
             "derived": derived_problems,
             "source_file": str(file_path)
         }
+
+
+class LaTeXTemplates:
+    """LaTeX templates for complex problem formats."""
+    
+    @staticmethod
+    def get_enhanced_document_template() -> str:
+        """Get enhanced document template with all required packages."""
+        return r"""
+\documentclass[12pt]{article}
+\usepackage{amsmath, amssymb, amsfonts}
+\usepackage{enumitem}
+\usepackage{array, tabularx, longtable}
+\usepackage{tikz}
+\usepackage{tasks}
+\usepackage{geometry}
+
+% Enhanced table formatting
+\renewcommand{\arraystretch}{1.5}
+
+% Define \ans command for marking correct answers
+\newcommand{\ans}{\textbf{*}}
+
+% Define solution environment
+\newenvironment{solution}{%
+    \textbf{Solution:}\\%
+}{%
+}
+
+% Define \intertext command if not available
+\providecommand{\intertext}[1]{\text{#1}\\}
+
+% Enhanced tasks environment
+\settasks{
+    label=(\alph*),
+    label-width=2em,
+    item-indent=2em,
+    column-sep=1em
+}
+
+\geometry{margin=2cm}
+
+\begin{document}
+"""
+    
+    @staticmethod
+    def get_match_type_template(
+        problem_statement: str,
+        column_i_items: Dict[str, str],
+        column_ii_items: Dict[str, str],
+        options: Dict[str, str],
+        correct_answer: str,
+        solution: str
+    ) -> str:
+        """Generate match type problem with proper table formatting."""
+        
+        # Build table rows
+        table_rows = []
+        max_rows = max(len(column_i_items), len(column_ii_items))
+        
+        col_i_keys = list(column_i_items.keys())
+        col_ii_keys = list(column_ii_items.keys())
+        
+        # Header row
+        table_rows.append(r"& Column I & & Column II \\")
+        table_rows.append(r"\hline")
+        
+        # Data rows
+        for i in range(max_rows):
+            col_i_key = col_i_keys[i] if i < len(col_i_keys) else ""
+            col_i_text = column_i_items.get(col_i_key, "")
+            
+            col_ii_key = col_ii_keys[i] if i < len(col_ii_keys) else ""
+            col_ii_text = column_ii_items.get(col_ii_key, "")
+            
+            if col_i_key or col_ii_key:
+                table_rows.append(f"({col_i_key}) & {col_i_text} & ({col_ii_key}) & {col_ii_text} \\\\")
+        
+        table_content = "\n".join(table_rows)
+        
+        # Build options
+        options_content = []
+        for opt_key, opt_text in options.items():
+            ans_mark = r" \ans" if opt_key == correct_answer else ""
+            options_content.append(f"\\task {opt_text}{ans_mark}")
+        
+        options_text = "\n".join(options_content)
+        
+        template = f"""
+\\item {problem_statement}
+
+\\begin{{center}}
+\\renewcommand{{\\arraystretch}}{{2}}
+\\begin{{table}}[h]
+\\centering
+\\begin{{tabular}}{{p{{0.35cm}}p{{6.7cm}}|p{{0.35cm}}p{{4.2cm}}}}
+\\hline
+{table_content}
+\\hline
+\\end{{tabular}}
+\\end{{table}}
+\\end{{center}}
+
+\\begin{{tasks}}(2)
+{options_text}
+\\end{{tasks}}
+
+\\begin{{solution}}
+{solution}
+\\end{{solution}}
+"""
+        return template
+    
+    @staticmethod
+    def get_comprehension_template(
+        passage_title: str,
+        passage_content: str,
+        tikz_diagram: Optional[str],
+        sub_problems: list,
+        solutions: list
+    ) -> str:
+        """Generate comprehension type problem with passage and multiple questions."""
+        
+        # Build passage section
+        passage_section = f"""
+\\item[]\\begin{{center}}\\textsc{{{passage_title}}}\\end{{center}}
+
+{passage_content}
+"""
+        
+        # Add TikZ diagram if provided
+        if tikz_diagram:
+            passage_section += f"""
+\\begin{{center}}
+{tikz_diagram}
+\\end{{center}}
+"""
+        
+        passage_section += "\nBased on the above information, answer the following questions:\n"
+        
+        # Build sub-problems
+        problems_section = ""
+        for i, (problem, options, correct_answer) in enumerate(sub_problems):
+            problems_section += f"""
+\\item {problem}
+\\begin{{tasks}}(4)
+"""
+            for opt_key, opt_text in options.items():
+                ans_mark = r" \ans" if opt_key == correct_answer else ""
+                problems_section += f"\\task {opt_text}{ans_mark}\n"
+            
+            problems_section += "\\end{tasks}\n"
+            
+            # Add solution
+            if i < len(solutions):
+                problems_section += f"""
+\\begin{{solution}}
+{solutions[i]}
+\\end{{solution}}
+"""
+        
+        template = passage_section + problems_section
+        return template
 
 
 # Example usage and testing

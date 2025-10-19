@@ -1,0 +1,15 @@
+chapter: Classical Mechanics
+created_at: '2025-10-19T12:43:41.577090'
+created_by: demo_script
+difficulty: 2
+parent_id: phy_mechanics_001
+problem_id: phy_mechanics_001_mcq_single
+status: approved
+subject: physics
+tags:
+- mcq
+- multiple-choice
+topics:
+- kinematics
+- motion
+type: derived

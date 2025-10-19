@@ -99,6 +99,77 @@ def tool_get_problems(payload: dict) -> dict:
     }
 
 
+def tool_get_derived_problems(payload: dict) -> dict:
+    """Get derived problems for a canonical problem."""
+    problem_id = payload.get("problem_id")
+    if not problem_id:
+        raise click.ClickException("problem_id is required")
+    
+    status_filter = payload.get("status")
+    status_enum = None
+    if status_filter:
+        try:
+            status_enum = schemas.DerivedProblemStatus(status_filter.lower())
+        except ValueError as exc:
+            raise click.ClickException(f"Invalid status: {status_filter}") from exc
+    
+    with session_scope() as session:
+        repo = repository.ProblemRepository(session)
+        
+        # Check if canonical problem exists
+        try:
+            canonical = repo.get_problem(problem_id)
+        except repository.ProblemNotFoundError as exc:
+            raise click.ClickException(f"Problem {problem_id} not found") from exc
+        
+        # Get derived problems
+        derived_problems = repo.list_derived_problems(problem_id, status_enum)
+        
+        rows = []
+        for derived in derived_problems:
+            # Parse the payload to get problem content
+            payload_data = derived.payload if hasattr(derived, 'payload') and derived.payload else {}
+            
+            # Handle different payload structures
+            stem_text = (
+                payload_data.get("stem") or 
+                payload_data.get("question_text") or 
+                payload_data.get("problem_text") or 
+                ""
+            )
+            
+            answer_text = (
+                payload_data.get("answer") or 
+                payload_data.get("correct_answer") or 
+                payload_data.get("solution_value") or 
+                ""
+            )
+            
+            # Truncate stem for display
+            display_stem = stem_text[:100] + "..." if len(stem_text) > 100 else stem_text
+            
+            rows.append({
+                "problem_id": problem_id,
+                "derived_type": derived.derived_type or "",
+                "version": derived.version,
+                "status": derived.status or "unknown",
+                "created_at": derived.created_at.isoformat() if derived.created_at else "",
+                "stem": display_stem,
+                "answer": str(answer_text) if answer_text else "",
+                "has_solution": bool(payload_data.get("solution")),
+                "prompt_version": derived.prompt_version or ""
+            })
+    
+    return {
+        "canonical_id": problem_id,
+        "canonical_subject": canonical.metadata.subject.value if canonical else "unknown",
+        "canonical_chapter": canonical.metadata.chapter or "unknown" if canonical else "unknown",
+        "rows": rows,
+        "total": len(rows),
+        "returned": len(rows)
+    }
+
+
 def tool_generate_derived(payload: dict) -> dict:
     problem_id = payload.get("problem_id")
     to_type = payload.get("to_type")

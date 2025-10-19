@@ -1,0 +1,7 @@
+parent_id: phy_mechanics_001
+relationship_type: derived
+derived_type: essay
+generation_timestamp: 2024-01-15T11:00:00Z
+status: approved
+generation_model: gpt-4
+generation_prompt_version: v1.2

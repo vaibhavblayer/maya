@@ -1,0 +1,21 @@
+{
+  "problem_id": "phy_mechanics_001",
+  "type": "canonical",
+  "subject": "physics",
+  "chapter": "Classical Mechanics",
+  "topics": [
+    "kinematics",
+    "motion"
+  ],
+  "difficulty": 2,
+  "tags": [
+    "conceptual",
+    "basic"
+  ],
+  "created_at": "2025-10-19T12:43:41.575152",
+  "status": "approved",
+  "content": {
+    "latex": "\n<div class=\"problem-statement\">\n<h4>Problem:</h4>\n<p>A car starts from rest and accelerates uniformly at $2 \\, \\text{m/s}^2$ for $10$ seconds. \nFind the distance traveled during this time.</p>\n\n<p><strong>Given:</strong></p>\n<ul>\n<li>Initial velocity: $u = 0 \\, \\text{m/s}$</li>\n<li>Acceleration: $a = 2 \\, \\text{m/s}^2$</li>\n<li>Time: $t = 10 \\, \\text{s}$</li>\n</ul>\n\n<p><strong>Find:</strong> Distance traveled ($s$)</p>\n</div>\n",
+    "solution": "\n<div class=\"solution-content\">\n<h4>Solution:</h4>\n<p>Using the kinematic equation: $s = ut + \\frac{1}{2}at^2$</p>\n\n<p>Substituting the given values:</p>\n\\begin{align}\ns &= (0)(10) + \\frac{1}{2}(2)(10)^2 \\\\\ns &= 0 + \\frac{1}{2}(2)(100) \\\\\ns &= 100 \\, \\text{m}\n\\end{align}\n\n<p>Therefore, the car travels $100$ meters in $10$ seconds.</p>\n</div>\n"
+  }
+}

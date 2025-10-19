@@ -6,7 +6,7 @@ import pytest
 from datetime import datetime
 from pydantic import ValidationError
 
-from maya.core.enhanced_schemas import (
+from maya.core.schemas import (
     EnhancedProblemMetadata,
     LaTeXContent,
     AnswerStructure,

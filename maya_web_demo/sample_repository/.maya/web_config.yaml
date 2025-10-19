@@ -1,0 +1,14 @@
+base_url: .
+description: A demonstration of Maya's web deployment capabilities
+enable_api: true
+enable_search: true
+navigation:
+- title: Home
+  url: /
+- title: Documentation
+  url: /documentation.html
+- title: API
+  url: /api/problems.json
+show_solutions: true
+site_title: Maya Demo Repository
+theme: default

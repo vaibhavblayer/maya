@@ -94,12 +94,14 @@ def _tool_function_lookup() -> Dict[str, Callable[[dict], Any]]:
             tool_generate_derived,
             tool_generate_variants,
             tool_get_problems,
+            tool_get_derived_problems,
             tool_get_statistics,
             tool_review_problem,
         )
 
         return {
             "get_problems": tool_get_problems,
+            "get_derived_problems": tool_get_derived_problems,
             "generate_derived": tool_generate_derived,
             "create_dpp": tool_create_dpp,
             "generate_variants": tool_generate_variants,

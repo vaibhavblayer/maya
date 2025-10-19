@@ -1,0 +1,59 @@
+\documentclass{article}
+\usepackage{amsmath}
+\usepackage{tikz}
+\usepackage{siunitx}
+
+\begin{document}
+
+\section*{Problem}
+
+A ball is thrown horizontally from a height of \SI{20}{\meter} with an initial velocity of \SI{15}{\meter\per\second}. Calculate:
+
+\begin{enumerate}
+    \item The time of flight
+    \item The horizontal distance traveled
+    \item The velocity components just before impact
+\end{enumerate}
+
+\textbf{Given:}
+\begin{itemize}
+    \item Initial height: $h_0 = \SI{20}{\meter}$
+    \item Initial horizontal velocity: $v_{0x} = \SI{15}{\meter\per\second}$
+    \item Initial vertical velocity: $v_{0y} = \SI{0}{\meter\per\second}$
+    \item Acceleration due to gravity: $g = \SI{9.8}{\meter\per\second\squared}$
+\end{itemize}
+
+\section*{Diagram}
+
+\begin{center}
+\begin{tikzpicture}[scale=0.8]
+    % Ground
+    \draw[thick] (0,0) -- (8,0);
+    \node at (4,-0.3) {Ground};
+    
+    % Building/cliff
+    \draw[thick] (0,0) -- (0,4);
+    \draw[thick] (0,4) -- (0.5,4);
+    
+    % Initial position
+    \fill (0.25,4) circle (0.1);
+    \node at (0.25,4.3) {Ball};
+    
+    % Trajectory
+    \draw[dashed, red] (0.25,4) parabola bend (4,2) (7.5,0);
+    
+    % Velocity vector
+    \draw[->, blue, thick] (0.25,4) -- (1.5,4);
+    \node[blue] at (0.9,4.3) {$v_{0x}$};
+    
+    % Height
+    \draw[<->] (-0.5,0) -- (-0.5,4);
+    \node at (-0.8,2) {$h_0$};
+    
+    % Distance
+    \draw[<->] (0.25,-0.5) -- (7.5,-0.5);
+    \node at (3.9,-0.8) {$x$};
+\end{tikzpicture}
+\end{center}
+
+\end{document}

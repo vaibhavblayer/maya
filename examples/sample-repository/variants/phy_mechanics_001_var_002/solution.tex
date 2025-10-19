@@ -1,0 +1,42 @@
+\documentclass{article}
+\usepackage{amsmath}
+\usepackage{amsfonts}
+
+\begin{document}
+
+\section*{Solution: phy\_mechanics\_001\_var\_002}
+
+Given:
+- Initial velocity: $v_0 = 15$ m/s (upward)
+- Initial height: $h_0 = 10$ m
+- Acceleration: $g = 9.8$ m/s² (downward)
+
+\textbf{Part a) Maximum height}
+
+At maximum height, $v = 0$:
+$v^2 = v_0^2 - 2g(h_{max} - h_0)$
+$0 = 15^2 - 2(9.8)(h_{max} - 10)$
+$0 = 225 - 19.6(h_{max} - 10)$
+$h_{max} = 10 + \frac{225}{19.6} = 10 + 11.48 = 21.48$ m
+
+\textbf{Part b) Time to return to initial height}
+
+Using $h = h_0 + v_0 t - \frac{1}{2}gt^2$:
+$10 = 10 + 15t - 4.9t^2$
+$0 = 15t - 4.9t^2$
+$t(15 - 4.9t) = 0$
+$t = 0$ or $t = \frac{15}{4.9} = 3.06$ s
+
+\textbf{Part c) Velocity when hitting ground}
+
+When $h = 0$:
+$0 = 10 + 15t - 4.9t^2$
+$4.9t^2 - 15t - 10 = 0$
+
+Using quadratic formula: $t = 3.67$ s
+
+$v = v_0 - gt = 15 - 9.8(3.67) = -20.97$ m/s
+
+The ball hits the ground at 20.97 m/s downward.
+
+\end{document}

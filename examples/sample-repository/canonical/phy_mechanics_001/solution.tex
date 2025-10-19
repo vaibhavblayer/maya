@@ -1,0 +1,82 @@
+\documentclass{article}
+\usepackage{amsmath}
+\usepackage{siunitx}
+
+\begin{document}
+
+\section*{Solution}
+
+\subsection*{Part 1: Time of Flight}
+
+For vertical motion, we use the kinematic equation:
+\begin{equation}
+y = y_0 + v_{0y}t - \frac{1}{2}gt^2
+\end{equation}
+
+At impact, $y = 0$, $y_0 = h_0 = \SI{20}{\meter}$, and $v_{0y} = 0$:
+\begin{align}
+0 &= 20 + 0 \cdot t - \frac{1}{2} \cdot 9.8 \cdot t^2 \\
+0 &= 20 - 4.9t^2 \\
+4.9t^2 &= 20 \\
+t^2 &= \frac{20}{4.9} = 4.08 \\
+t &= \sqrt{4.08} = \SI{2.02}{\second}
+\end{align}
+
+\subsection*{Part 2: Horizontal Distance}
+
+For horizontal motion (no acceleration):
+\begin{equation}
+x = v_{0x} \cdot t
+\end{equation}
+
+\begin{align}
+x &= 15 \times 2.02 \\
+x &= \SI{30.3}{\meter}
+\end{align}
+
+\subsection*{Part 3: Velocity Components at Impact}
+
+\textbf{Horizontal velocity component:}
+Since there's no horizontal acceleration:
+\begin{equation}
+v_x = v_{0x} = \SI{15}{\meter\per\second}
+\end{equation}
+
+\textbf{Vertical velocity component:}
+Using $v_y = v_{0y} - gt$:
+\begin{align}
+v_y &= 0 - 9.8 \times 2.02 \\
+v_y &= \SI{-19.8}{\meter\per\second}
+\end{align}
+
+\textbf{Magnitude of velocity:}
+\begin{align}
+v &= \sqrt{v_x^2 + v_y^2} \\
+v &= \sqrt{15^2 + (-19.8)^2} \\
+v &= \sqrt{225 + 392.04} \\
+v &= \sqrt{617.04} = \SI{24.8}{\meter\per\second}
+\end{align}
+
+\section*{Final Answers}
+
+\begin{enumerate}
+    \item Time of flight: $t = \SI{2.02}{\second}$
+    \item Horizontal distance: $x = \SI{30.3}{\meter}$
+    \item Velocity at impact: $v = \SI{24.8}{\meter\per\second}$ at angle $\theta = \arctan\left(\frac{19.8}{15}\right) = 52.9°$ below horizontal
+\end{enumerate}
+
+\section*{Verification}
+
+We can verify our answer using energy conservation:
+\begin{align}
+\text{Initial energy} &= mgh_0 + \frac{1}{2}mv_{0x}^2 \\
+\text{Final energy} &= \frac{1}{2}mv^2 \\
+gh_0 + \frac{1}{2}v_{0x}^2 &= \frac{1}{2}v^2 \\
+9.8 \times 20 + \frac{1}{2} \times 15^2 &= \frac{1}{2} \times 24.8^2 \\
+196 + 112.5 &= 307.52 \\
+308.5 &\approx 307.52 \quad \checkmark
+\end{align}
+
+The small difference is due to rounding in our calculations.
+
+\end{document}

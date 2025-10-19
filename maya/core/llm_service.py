@@ -289,8 +289,121 @@ Return JSON:
   "suggestions": ["suggestion1", "suggestion2"]
 }}
             """,
-            temperature=0.1,
-            max_tokens=1000
+            reasoning_effort="low"
+        )
+        
+        # Match Type Generation Prompt
+        self.prompts["match_type_generation"] = PromptTemplate(
+            name="match_type_generation",
+            task_type=LLMTaskType.GENERATION,
+            system_message="You are an expert at creating table-based matching problems. Generate proper LaTeX table format.",
+            user_template="""
+Create a match type problem with proper table formatting.
+
+ORIGINAL PROBLEM:
+{original_content}
+
+Generate a match type problem with:
+1. Proper LaTeX table structure using \\begin{{table}}[h]\\centering\\begin{{tabular}}
+2. Column I with items (A), (B), (C), (D)
+3. Column II with items (P), (Q), (R)
+4. Options showing matching combinations like (A)→Q, (B)→P, (C)→R, (D)→P,R
+5. Proper table formatting with \\hline and column specifications
+6. Use tasks package for options
+
+Return JSON:
+{{
+  "problem_statement": "LaTeX problem statement",
+  "column_i_items": {{"A": "item1", "B": "item2", "C": "item3", "D": "item4"}},
+  "column_ii_items": {{"P": "match1", "Q": "match2", "R": "match3"}},
+  "options": {{"A": "matching option A", "B": "matching option B", "C": "matching option C", "D": "matching option D"}},
+  "correct_answer": "A/B/C/D",
+  "solution": "Complete LaTeX solution explaining matches",
+  "latex_output": "Complete LaTeX with proper table formatting"
+}}
+            """,
+            reasoning_effort="high"
+        )
+        
+        # Comprehension Generation Prompt
+        self.prompts["comprehension_generation"] = PromptTemplate(
+            name="comprehension_generation",
+            task_type=LLMTaskType.GENERATION,
+            system_message="You are an expert at creating comprehension passages with multiple related problems.",
+            user_template="""
+Create a comprehension passage with multiple related problems.
+
+ORIGINAL PROBLEM:
+{original_content}
+
+Generate a comprehension format with:
+1. Descriptive passage or situation (Passage I, II, etc.)
+2. TikZ diagram if appropriate (graphs, figures)
+3. 2-4 related MCQ single correct problems
+4. Each sub-problem numbered with tasks package
+5. Detailed solutions for each sub-problem
+6. Coherent narrative throughout
+
+Return JSON:
+{{
+  "passage_title": "Passage I",
+  "passage_content": "Descriptive situation or context",
+  "tikz_diagram": "TikZ code for diagram (optional)",
+  "sub_problems": [
+    {{
+      "problem_text": "Question 1",
+      "options": {{"A": "option1", "B": "option2", "C": "option3", "D": "option4"}},
+      "correct_answer": "A/B/C/D"
+    }}
+  ],
+  "solutions": ["Solution 1", "Solution 2"],
+  "latex_output": "Complete LaTeX with passage and problems"
+}}
+            """,
+            reasoning_effort="high"
+        )
+        
+        # Vision: Image to LaTeX Conversion
+        self.prompts["image_to_latex"] = PromptTemplate(
+            name="image_to_latex",
+            task_type=LLMTaskType.GENERATION,
+            system_message="You are an expert at converting physics/math problem images to LaTeX. Generate clean, compilable LaTeX code.",
+            user_template="""
+Analyze this physics/math problem image and convert it to clean LaTeX format.
+
+Include:
+1. Problem statement with proper LaTeX formatting
+2. Multiple choice options if present (use tasks package)
+3. Diagrams as TikZ code if possible
+4. Solution if visible
+5. Proper mathematical notation
+
+Return only the LaTeX content, no explanations.
+            """,
+            reasoning_effort="high"
+        )
+        
+        # Vision: Cross-validation and Enhancement
+        self.prompts["image_latex_validation"] = PromptTemplate(
+            name="image_latex_validation",
+            task_type=LLMTaskType.VALIDATION,
+            system_message="You are an expert at validating and enhancing LaTeX content against source images. Ensure accuracy and completeness.",
+            user_template="""
+Compare this LaTeX content with the source image and enhance it:
+
+EXISTING LATEX:
+{latex_content}
+
+Tasks:
+1. Verify the LaTeX matches the image content
+2. Add any missing elements (diagrams, options, solutions)
+3. Improve mathematical notation and formatting
+4. Ensure completeness and accuracy
+5. Add TikZ diagrams if the image contains figures
+
+Return the enhanced LaTeX content, or the original if no improvements needed.
+            """,
+            reasoning_effort="high"
         )
     
     def call_llm(
@@ -607,6 +720,132 @@ Return JSON:
                 model_used="agent-sdk",
                 task_type=LLMTaskType.REASONING,
                 error_message=f"Agent SDK error: {e}"
+            )
+    
+    def call_vision_llm(
+        self,
+        prompt_name: str,
+        task_type: LLMTaskType,
+        image_base64: str,
+        variables: Dict[str, Any],
+        custom_system: Optional[str] = None,
+        custom_reasoning_effort: Optional[str] = None
+    ) -> LLMResponse:
+        """
+        Make a vision LLM call with image input using the unified service.
+        
+        Args:
+            prompt_name: Name of the prompt template to use
+            task_type: Type of task for model selection
+            image_base64: Base64 encoded image
+            variables: Variables to substitute in the prompt
+            custom_system: Override system message
+            custom_reasoning_effort: Override reasoning effort
+        """
+        
+        if not self.client:
+            return LLMResponse(
+                success=False,
+                content="",
+                model_used="none",
+                task_type=task_type,
+                error_message="LLM client not available"
+            )
+        
+        # Get prompt template
+        if prompt_name not in self.prompts:
+            return LLMResponse(
+                success=False,
+                content="",
+                model_used="none", 
+                task_type=task_type,
+                error_message=f"Prompt template '{prompt_name}' not found"
+            )
+        
+        prompt = self.prompts[prompt_name]
+        
+        # Use vision-capable model (GPT-4o)
+        model_name = "gpt-4o"
+        
+        # Prepare parameters
+        system_message = custom_system or prompt.system_message
+        reasoning_effort = custom_reasoning_effort or prompt.reasoning_effort or self.config.reasoning_effort.get(task_type, "medium")
+        
+        # Format user message
+        try:
+            user_text = prompt.format(**variables)
+        except KeyError as e:
+            return LLMResponse(
+                success=False,
+                content="",
+                model_used=model_name,
+                task_type=task_type,
+                error_message=f"Missing variable in prompt: {e}"
+            )
+        
+        # Prepare messages with image
+        messages = [
+            {
+                "role": "system",
+                "content": system_message
+            },
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "text",
+                        "text": user_text
+                    },
+                    {
+                        "type": "image_url",
+                        "image_url": {
+                            "url": f"data:image/jpeg;base64,{image_base64}"
+                        }
+                    }
+                ]
+            }
+        ]
+        
+        # Make the API call
+        try:
+            # Check if model supports reasoning effort (only o1 models do)
+            call_params = {
+                "model": model_name,
+                "messages": messages
+            }
+            
+            # Only add reasoning_effort for o1 models
+            if model_name.startswith("o1") and reasoning_effort:
+                call_params["reasoning_effort"] = reasoning_effort
+            
+            response = self.client.chat.completions.create(**call_params)
+            
+            content = response.choices[0].message.content
+            usage = {
+                "prompt_tokens": response.usage.prompt_tokens,
+                "completion_tokens": response.usage.completion_tokens,
+                "total_tokens": response.usage.total_tokens
+            }
+            
+            # Add reasoning tokens if available
+            reasoning_tokens = getattr(response.usage, 'reasoning_tokens', None)
+            
+            return LLMResponse(
+                success=True,
+                content=content,
+                model_used=model_name,
+                task_type=task_type,
+                usage=usage,
+                reasoning_tokens=reasoning_tokens
+            )
+            
+        except Exception as e:
+            return LLMResponse(
+                success=False,
+                content="",
+                model_used=model_name,
+                task_type=task_type,
+                error_message=str(e)
             )
 
 

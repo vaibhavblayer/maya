@@ -1,0 +1,70 @@
+[
+  {
+    "problem_id": "math_algebra_001",
+    "type": "canonical",
+    "subject": "mathematics",
+    "chapter": "Quadratic Equations",
+    "topics": [
+      "quadratic",
+      "factoring"
+    ],
+    "difficulty": 1,
+    "tags": [
+      "algebraic",
+      "basic"
+    ],
+    "created_at": "2025-10-19T12:43:41.575933",
+    "status": "approved"
+  },
+  {
+    "problem_id": "phy_mechanics_001",
+    "type": "canonical",
+    "subject": "physics",
+    "chapter": "Classical Mechanics",
+    "topics": [
+      "kinematics",
+      "motion"
+    ],
+    "difficulty": 2,
+    "tags": [
+      "conceptual",
+      "basic"
+    ],
+    "created_at": "2025-10-19T12:43:41.575152",
+    "status": "approved"
+  },
+  {
+    "problem_id": "chem_stoichiometry_001",
+    "type": "canonical",
+    "subject": "chemistry",
+    "chapter": "Stoichiometry",
+    "topics": [
+      "molar mass",
+      "chemical equations"
+    ],
+    "difficulty": 3,
+    "tags": [
+      "quantitative",
+      "calculations"
+    ],
+    "created_at": "2025-10-19T12:43:41.576516",
+    "status": "approved"
+  },
+  {
+    "problem_id": "phy_mechanics_001_mcq_single",
+    "type": "derived",
+    "subject": "physics",
+    "chapter": "Classical Mechanics",
+    "topics": [
+      "kinematics",
+      "motion"
+    ],
+    "difficulty": 2,
+    "tags": [
+      "mcq",
+      "multiple-choice"
+    ],
+    "created_at": "2025-10-19T12:43:41.577090",
+    "status": "approved"
+  }
+]

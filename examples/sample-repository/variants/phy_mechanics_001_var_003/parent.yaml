@@ -1,0 +1,8 @@
+parent_id: phy_mechanics_001
+relationship_type: variant
+variant_strategy: contextual_variation
+variant_number: 3
+generation_timestamp: 2024-01-15T12:30:00Z
+status: approved
+generation_model: gpt-4
+generation_prompt_version: v1.2

@@ -1,0 +1,1103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Maya Enhanced Dashboard - Standalone Test</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.7.2/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        /* Dashboard Styles */
+        .dashboard-container {
+            min-height: 100vh;
+        }
+
+        .dashboard-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        .stat-card {
+            text-align: center;
+            padding: 1rem;
+        }
+
+        .stat-number {
+            font-size: 2rem;
+            font-weight: bold;
+            line-height: 1;
+        }
+
+        .stat-label {
+            font-size: 0.875rem;
+            opacity: 0.9;
+            margin-top: 0.25rem;
+        }
+
+        /* Enhanced Search and Filter Styles */
+        .search-filter-panel {
+            border: 1px solid #e9ecef;
+            overflow: hidden;
+        }
+
+        .search-section {
+            background: #f8f9fa;
+        }
+
+        .search-container {
+            position: relative;
+        }
+
+        .search-suggestions {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: white;
+            border: 1px solid #dee2e6;
+            border-top: none;
+            border-radius: 0 0 0.375rem 0.375rem;
+            max-height: 200px;
+            overflow-y: auto;
+            z-index: 1000;
+            display: none;
+        }
+
+        .search-suggestion-item {
+            padding: 0.5rem 1rem;
+            cursor: pointer;
+            border-bottom: 1px solid #f8f9fa;
+            transition: background-color 0.2s ease;
+        }
+
+        .search-suggestion-item:hover {
+            background-color: #f8f9fa;
+        }
+
+        .quick-filters-section {
+            background: white;
+        }
+
+        .filter-controls {
+            min-height: 38px;
+            align-items: center;
+        }
+
+        .advanced-filters-section {
+            background: #f8f9fa;
+            border-top: 1px solid #e9ecef;
+            animation: slideDown 0.3s ease;
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                max-height: 0;
+            }
+            to {
+                opacity: 1;
+                max-height: 500px;
+            }
+        }
+
+        .filter-group {
+            background: white;
+            border: 1px solid #e9ecef;
+            border-radius: 0.375rem;
+            padding: 1rem;
+            height: 100%;
+        }
+
+        .filter-group-title {
+            color: #495057;
+            font-size: 0.9rem;
+            font-weight: 600;
+            margin-bottom: 0.75rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 1px solid #e9ecef;
+        }
+
+        .active-filters-section {
+            border-top: 1px solid #e9ecef;
+            animation: slideDown 0.2s ease;
+        }
+
+        .active-filter-tag {
+            background: #007bff;
+            color: white;
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.25rem;
+            font-size: 0.75rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.25rem;
+        }
+
+        .active-filter-tag .remove-filter {
+            cursor: pointer;
+            opacity: 0.8;
+            transition: opacity 0.2s ease;
+        }
+
+        .active-filter-tag .remove-filter:hover {
+            opacity: 1;
+        }
+
+        /* Tab Styles */
+        .nav-tabs-custom {
+            border-bottom: 2px solid #e9ecef;
+        }
+
+        .nav-tabs-custom .nav-link {
+            border: none;
+            border-bottom: 3px solid transparent;
+            color: #6c757d;
+            font-weight: 500;
+            padding: 1rem 1.5rem;
+            position: relative;
+            transition: all 0.3s ease;
+            overflow: hidden;
+        }
+
+        .nav-tabs-custom .nav-link.active {
+            color: #495057;
+            border-bottom-color: #007bff;
+            background: none;
+        }
+
+        .nav-tabs-custom .nav-link:hover {
+            border-bottom-color: #007bff;
+            color: #007bff;
+            transform: translateY(-2px);
+        }
+
+        .nav-tabs-custom .nav-link.has-filter {
+            background: linear-gradient(135deg, rgba(255, 193, 7, 0.1) 0%, rgba(255, 193, 7, 0.05) 100%);
+        }
+
+        .nav-tabs-custom .nav-link .badge.filtered {
+            background: #ffc107 !important;
+            color: #000;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+
+        /* Dashboard Content */
+        .dashboard-content {
+            background: white;
+            border: 1px solid #e9ecef;
+            border-top: none;
+            min-height: 600px;
+        }
+
+        .sidebar {
+            height: 600px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sidebar-content {
+            flex: 1;
+            overflow-y: auto;
+            scroll-behavior: smooth;
+        }
+
+        .sidebar-header .subject-stats {
+            font-size: 0.75rem;
+        }
+
+        .sidebar-header .stat-item {
+            display: inline-block;
+            white-space: nowrap;
+        }
+
+        /* Problem Items */
+        .problem-item {
+            position: relative;
+            border-bottom: 1px solid #e9ecef;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: white;
+            overflow: hidden;
+        }
+
+        .problem-item:hover {
+            background-color: #f8f9fa;
+            transform: translateX(2px);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .problem-item.active {
+            background-color: #e3f2fd;
+            border-left: 4px solid #2196f3;
+            box-shadow: 0 2px 12px rgba(33, 150, 243, 0.2);
+        }
+
+        .problem-item-content {
+            padding: 1rem;
+            position: relative;
+            z-index: 2;
+        }
+
+        .problem-item-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 0.5rem;
+        }
+
+        .problem-item-title {
+            font-weight: 600;
+            color: #495057;
+            font-size: 0.95rem;
+            flex: 1;
+            line-height: 1.3;
+        }
+
+        .problem-item-meta {
+            font-size: 0.8rem;
+            color: #6c757d;
+            margin-bottom: 0.5rem;
+        }
+
+        .problem-item-meta .meta-item {
+            display: inline-block;
+            margin-right: 0.75rem;
+            white-space: nowrap;
+        }
+
+        .problem-item-tags {
+            margin-bottom: 0.5rem;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.25rem;
+        }
+
+        .problem-item-tags .badge {
+            font-size: 0.7rem;
+            padding: 0.25rem 0.5rem;
+        }
+
+        /* Main Content */
+        .main-content {
+            height: 600px;
+            overflow-y: auto;
+            padding: 0;
+            background: #f8f9fa;
+        }
+
+        .welcome-message {
+            padding: 3rem 2rem;
+            text-align: center;
+            color: #6c757d;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .dashboard-content {
+                min-height: auto;
+            }
+            
+            .sidebar {
+                height: 300px;
+            }
+            
+            .main-content {
+                height: auto;
+                min-height: 400px;
+            }
+            
+            .filter-controls {
+                justify-content: flex-start;
+            }
+            
+            .stat-card {
+                padding: 0.5rem;
+            }
+            
+            .stat-number {
+                font-size: 1.5rem;
+            }
+        }
+    </style>
+</head>
+<body class="bg-light">
+    <div class="dashboard-container">
+        <!-- Header with Stats -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="dashboard-header bg-gradient-primary text-white p-4 rounded">
+                    <h1 class="h2 mb-3">Maya Enhanced Dashboard - Standalone Test</h1>
+                    <div class="row">
+                        <div class="col-md-3">
+                            <div class="stat-card">
+                                <div class="stat-number" id="totalProblems">0</div>
+                                <div class="stat-label">Total Problems</div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="stat-card">
+                                <div class="stat-number" id="canonicalCount">0</div>
+                                <div class="stat-label">Canonical</div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="stat-card">
+                                <div class="stat-number" id="derivedCount">0</div>
+                                <div class="stat-label">Derived</div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="stat-card">
+                                <div class="stat-number" id="variantCount">0</div>
+                                <div class="stat-label">Variants</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div> 
+       <!-- Enhanced Search and Filters -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="search-filter-panel bg-white rounded shadow-sm">
+                    <!-- Search Bar -->
+                    <div class="search-section p-3 border-bottom">
+                        <div class="row align-items-center">
+                            <div class="col-md-8">
+                                <div class="search-container position-relative">
+                                    <input type="text" class="form-control form-control-lg" id="globalSearch" 
+                                           placeholder="🔍 Search problems by ID, topic, content, or tags...">
+                                    <div class="search-suggestions" id="searchSuggestions"></div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="search-actions d-flex gap-2">
+                                    <button class="btn btn-outline-primary" id="advancedSearchToggle">
+                                        <i class="fas fa-sliders-h me-1"></i>Advanced Filters
+                                    </button>
+                                    <button class="btn btn-outline-secondary" id="clearAllFilters">
+                                        <i class="fas fa-times me-1"></i>Clear All
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Quick Filters -->
+                    <div class="quick-filters-section p-3 border-bottom">
+                        <div class="row align-items-center">
+                            <div class="col-md-2">
+                                <label class="form-label mb-0 fw-bold">Quick Filters:</label>
+                            </div>
+                            <div class="col-md-10">
+                                <div class="filter-controls d-flex flex-wrap gap-2">
+                                    <select class="form-select form-select-sm" id="difficultyFilter" style="width: auto;">
+                                        <option value="">All Difficulties</option>
+                                        <option value="1">Level 1 (Easy)</option>
+                                        <option value="2">Level 2 (Medium)</option>
+                                        <option value="3">Level 3 (Hard)</option>
+                                        <option value="4">Level 4 (Very Hard)</option>
+                                        <option value="5">Level 5 (Expert)</option>
+                                    </select>
+                                    <select class="form-select form-select-sm" id="typeFilter" style="width: auto;">
+                                        <option value="">All Types</option>
+                                        <option value="canonical">Canonical</option>
+                                        <option value="derived">Derived</option>
+                                        <option value="variant">Variant</option>
+                                    </select>
+                                    <select class="form-select form-select-sm" id="statusFilter" style="width: auto;">
+                                        <option value="">All Status</option>
+                                        <option value="approved">Approved</option>
+                                        <option value="draft">Draft</option>
+                                        <option value="review">Under Review</option>
+                                        <option value="rejected">Rejected</option>
+                                    </select>
+                                    <select class="form-select form-select-sm" id="chapterFilter" style="width: auto;">
+                                        <option value="">All Chapters</option>
+                                        <!-- Dynamically populated -->
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Advanced Filters Panel (Initially Hidden) -->
+                    <div class="advanced-filters-section" id="advancedFiltersPanel" style="display: none;">
+                        <div class="p-3">
+                            <div class="row">
+                                <!-- Topic Filters -->
+                                <div class="col-md-4">
+                                    <div class="filter-group">
+                                        <h6 class="filter-group-title">
+                                            <i class="fas fa-tags me-2"></i>Topics
+                                        </h6>
+                                        <div class="filter-options" id="topicFilters">
+                                            <!-- Dynamically populated -->
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Tag Filters -->
+                                <div class="col-md-4">
+                                    <div class="filter-group">
+                                        <h6 class="filter-group-title">
+                                            <i class="fas fa-hashtag me-2"></i>Tags
+                                        </h6>
+                                        <div class="filter-options" id="tagFilters">
+                                            <!-- Dynamically populated -->
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Date and Other Filters -->
+                                <div class="col-md-4">
+                                    <div class="filter-group">
+                                        <h6 class="filter-group-title">
+                                            <i class="fas fa-calendar me-2"></i>Date Range
+                                        </h6>
+                                        <div class="date-filters">
+                                            <div class="mb-2">
+                                                <label class="form-label form-label-sm">From:</label>
+                                                <input type="date" class="form-control form-control-sm" id="dateFromFilter">
+                                            </div>
+                                            <div class="mb-2">
+                                                <label class="form-label form-label-sm">To:</label>
+                                                <input type="date" class="form-control form-control-sm" id="dateToFilter">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Filter Actions -->
+                            <div class="filter-actions mt-3 pt-3 border-top">
+                                <div class="row align-items-center">
+                                    <div class="col-md-6">
+                                        <div class="saved-filters">
+                                            <select class="form-select form-select-sm" id="savedFiltersSelect" style="width: auto; display: inline-block;">
+                                                <option value="">Load Saved Filter...</option>
+                                            </select>
+                                            <button class="btn btn-sm btn-outline-primary ms-2" id="saveCurrentFilter">
+                                                <i class="fas fa-save me-1"></i>Save Current
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6 text-end">
+                                        <button class="btn btn-sm btn-secondary me-2" id="resetAdvancedFilters">
+                                            <i class="fas fa-undo me-1"></i>Reset
+                                        </button>
+                                        <button class="btn btn-sm btn-primary" id="applyAdvancedFilters">
+                                            <i class="fas fa-filter me-1"></i>Apply Filters
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Active Filters Display -->
+                    <div class="active-filters-section p-2 bg-light" id="activeFiltersSection" style="display: none;">
+                        <div class="d-flex align-items-center flex-wrap gap-2">
+                            <small class="text-muted fw-bold">Active Filters:</small>
+                            <div id="activeFilterTags" class="d-flex flex-wrap gap-1">
+                                <!-- Active filter tags will be displayed here -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Subject Tabs -->
+        <div class="row">
+            <div class="col-12">
+                <ul class="nav nav-tabs nav-tabs-custom mb-0" id="subjectTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="all-tab" data-bs-toggle="tab" 
+                                data-bs-target="#all-content" type="button" role="tab">
+                            <i class="fas fa-th-large me-2"></i>All Subjects
+                            <span class="badge bg-primary ms-2" id="allSubjectsCount">0</span>
+                        </button>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Tab Content -->
+        <div class="tab-content dashboard-content" id="subjectTabContent">
+            <div class="tab-pane fade show active" id="all-content" role="tabpanel">
+                <div class="row g-0 h-100">
+                    <!-- Sidebar -->
+                    <div class="col-md-4 col-lg-3">
+                        <div class="sidebar bg-light border-end">
+                            <div class="sidebar-header p-3 border-bottom">
+                                <h6 class="mb-0">Problems <span class="badge bg-secondary" id="problemCount">0</span></h6>
+                            </div>
+                            <div class="sidebar-content">
+                                <div id="problemList" class="problem-list">
+                                    <!-- Problems will be loaded here -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Main Content -->
+                    <div class="col-md-8 col-lg-9">
+                        <div class="main-content">
+                            <div id="problemDetail" class="problem-detail">
+                                <div class="welcome-message text-center py-5">
+                                    <i class="fas fa-arrow-left fa-3x text-muted mb-3"></i>
+                                    <h4 class="text-muted">Select a problem from the sidebar</h4>
+                                    <p class="text-muted">Choose any problem to view its details, solutions, and related problems.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>    
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Mock problem data for testing
+        const MOCK_PROBLEMS_DATA = [
+            {
+                "problem_id": "phy_mechanics_001",
+                "type": "canonical",
+                "subject": "Physics",
+                "chapter": "Classical Mechanics",
+                "topics": ["kinematics", "projectile motion", "vectors"],
+                "difficulty": 2,
+                "tags": ["calculation", "physics", "motion", "beginner"],
+                "status": "approved",
+                "created_at": "2024-01-15T10:00:00Z"
+            },
+            {
+                "problem_id": "phy_mechanics_001_mcq_single",
+                "type": "derived",
+                "subject": "Physics",
+                "chapter": "Classical Mechanics",
+                "topics": ["kinematics", "projectile motion"],
+                "difficulty": 2,
+                "tags": ["mcq", "multiple-choice", "quick"],
+                "status": "approved",
+                "created_at": "2024-01-15T11:00:00Z"
+            },
+            {
+                "problem_id": "phy_mechanics_001_integer_single",
+                "type": "derived",
+                "subject": "Physics",
+                "chapter": "Classical Mechanics",
+                "topics": ["kinematics"],
+                "difficulty": 2,
+                "tags": ["integer", "numerical", "calculation"],
+                "status": "approved",
+                "created_at": "2024-01-15T11:30:00Z"
+            },
+            {
+                "problem_id": "phy_mechanics_001_var_001",
+                "type": "variant",
+                "subject": "Physics",
+                "chapter": "Classical Mechanics",
+                "topics": ["kinematics", "projectile motion"],
+                "difficulty": 2,
+                "tags": ["variant", "alternative", "practice"],
+                "status": "approved",
+                "created_at": "2024-01-15T12:00:00Z"
+            },
+            {
+                "problem_id": "phy_mechanics_001_var_002",
+                "type": "variant",
+                "subject": "Physics",
+                "chapter": "Classical Mechanics",
+                "topics": ["kinematics", "projectile motion"],
+                "difficulty": 3,
+                "tags": ["variant", "challenging", "advanced"],
+                "status": "approved",
+                "created_at": "2024-01-15T12:30:00Z"
+            }
+        ]; 
+       // Add more test data
+        MOCK_PROBLEMS_DATA.push(
+            {
+                "problem_id": "math_algebra_001",
+                "type": "canonical",
+                "subject": "Mathematics",
+                "chapter": "Algebra",
+                "topics": ["quadratic equations", "factoring", "polynomials"],
+                "difficulty": 2,
+                "tags": ["algebra", "equations", "intermediate"],
+                "status": "approved",
+                "created_at": "2024-01-16T10:00:00Z"
+            },
+            {
+                "problem_id": "math_algebra_001_mcq_single",
+                "type": "derived",
+                "subject": "Mathematics",
+                "chapter": "Algebra",
+                "topics": ["quadratic equations", "factoring"],
+                "difficulty": 2,
+                "tags": ["mcq", "algebra", "quick"],
+                "status": "approved",
+                "created_at": "2024-01-16T11:00:00Z"
+            },
+            {
+                "problem_id": "math_calculus_001",
+                "type": "canonical",
+                "subject": "Mathematics",
+                "chapter": "Calculus",
+                "topics": ["derivatives", "limits", "continuity"],
+                "difficulty": 4,
+                "tags": ["calculus", "derivatives", "advanced", "theory"],
+                "status": "approved",
+                "created_at": "2024-01-17T10:00:00Z"
+            },
+            {
+                "problem_id": "chem_organic_001",
+                "type": "canonical",
+                "subject": "Chemistry",
+                "chapter": "Organic Chemistry",
+                "topics": ["hydrocarbons", "nomenclature", "isomers"],
+                "difficulty": 2,
+                "tags": ["organic", "naming", "structures"],
+                "status": "approved",
+                "created_at": "2024-01-18T10:00:00Z"
+            },
+            {
+                "problem_id": "chem_organic_001_essay_short",
+                "type": "derived",
+                "subject": "Chemistry",
+                "chapter": "Organic Chemistry",
+                "topics": ["hydrocarbons", "nomenclature"],
+                "difficulty": 3,
+                "tags": ["essay", "explanation", "organic"],
+                "status": "approved",
+                "created_at": "2024-01-18T11:00:00Z"
+            }
+        ); 
+       // Dashboard Class
+        class ProblemDashboard {
+            constructor() {
+                this.problems = MOCK_PROBLEMS_DATA;
+                this.filteredProblems = [...this.problems];
+                this.currentProblem = null;
+                this.subjects = new Set();
+                this.topics = new Set();
+                this.tags = new Set();
+                this.chapters = new Set();
+                this.activeFilters = {};
+                this.init();
+            }
+
+            init() {
+                this.extractFilterOptions();
+                this.setupEventListeners();
+                this.createSubjectTabs();
+                this.renderProblemList();
+                this.updateStats();
+            }
+
+            extractFilterOptions() {
+                this.problems.forEach(problem => {
+                    if (problem.subject) this.subjects.add(problem.subject);
+                    if (problem.chapter) this.chapters.add(problem.chapter);
+                    if (problem.topics) problem.topics.forEach(topic => this.topics.add(topic));
+                    if (problem.tags) problem.tags.forEach(tag => this.tags.add(tag));
+                });
+                this.populateFilterOptions();
+            }
+
+            populateFilterOptions() {
+                // Populate chapter filter
+                const chapterFilter = document.getElementById('chapterFilter');
+                chapterFilter.innerHTML = '<option value="">All Chapters</option>';
+                Array.from(this.chapters).sort().forEach(chapter => {
+                    const option = document.createElement('option');
+                    option.value = chapter;
+                    option.textContent = chapter;
+                    chapterFilter.appendChild(option);
+                });
+
+                // Populate topic filters
+                const topicFilters = document.getElementById('topicFilters');
+                topicFilters.innerHTML = '';
+                Array.from(this.topics).sort().forEach(topic => {
+                    const count = this.problems.filter(p => p.topics && p.topics.includes(topic)).length;
+                    const filterOption = document.createElement('div');
+                    filterOption.className = 'filter-option mb-2';
+                    filterOption.innerHTML = `
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="topic-${topic}" value="${topic}">
+                            <label class="form-check-label" for="topic-${topic}">${topic}</label>
+                            <span class="badge bg-light text-dark ms-2">${count}</span>
+                        </div>
+                    `;
+                    topicFilters.appendChild(filterOption);
+                });
+
+                // Populate tag filters
+                const tagFilters = document.getElementById('tagFilters');
+                tagFilters.innerHTML = '';
+                Array.from(this.tags).sort().forEach(tag => {
+                    const count = this.problems.filter(p => p.tags && p.tags.includes(tag)).length;
+                    const filterOption = document.createElement('div');
+                    filterOption.className = 'filter-option mb-2';
+                    filterOption.innerHTML = `
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="tag-${tag}" value="${tag}">
+                            <label class="form-check-label" for="tag-${tag}">#${tag}</label>
+                            <span class="badge bg-light text-dark ms-2">${count}</span>
+                        </div>
+                    `;
+                    tagFilters.appendChild(filterOption);
+                });
+            }       
+     setupEventListeners() {
+                // Global search
+                document.getElementById('globalSearch').addEventListener('input', (e) => {
+                    this.handleSearch(e.target.value);
+                });
+
+                // Quick filters
+                document.getElementById('difficultyFilter').addEventListener('change', () => {
+                    this.applyFilters();
+                });
+
+                document.getElementById('typeFilter').addEventListener('change', () => {
+                    this.applyFilters();
+                });
+                
+                document.getElementById('statusFilter').addEventListener('change', () => {
+                    this.applyFilters();
+                });
+                
+                document.getElementById('chapterFilter').addEventListener('change', () => {
+                    this.applyFilters();
+                });
+
+                // Advanced filters toggle
+                document.getElementById('advancedSearchToggle').addEventListener('click', () => {
+                    this.toggleAdvancedFilters();
+                });
+
+                // Filter actions
+                document.getElementById('clearAllFilters').addEventListener('click', () => {
+                    this.clearAllFilters();
+                });
+            }
+
+            handleSearch(query) {
+                if (!query.trim()) {
+                    this.filteredProblems = [...this.problems];
+                } else {
+                    const searchTerm = query.toLowerCase();
+                    this.filteredProblems = this.problems.filter(problem => 
+                        problem.problem_id.toLowerCase().includes(searchTerm) ||
+                        (problem.subject && problem.subject.toLowerCase().includes(searchTerm)) ||
+                        (problem.chapter && problem.chapter.toLowerCase().includes(searchTerm)) ||
+                        (problem.topics && problem.topics.some(topic => topic.toLowerCase().includes(searchTerm))) ||
+                        (problem.tags && problem.tags.some(tag => tag.toLowerCase().includes(searchTerm)))
+                    );
+                }
+                this.applyFilters();
+            }
+
+            applyFilters() {
+                const difficulty = document.getElementById('difficultyFilter').value;
+                const type = document.getElementById('typeFilter').value;
+                const status = document.getElementById('statusFilter').value;
+                const chapter = document.getElementById('chapterFilter').value;
+
+                let filtered = [...this.filteredProblems];
+
+                if (difficulty) {
+                    filtered = filtered.filter(p => p.difficulty == difficulty);
+                }
+
+                if (type) {
+                    filtered = filtered.filter(p => p.type === type);
+                }
+                
+                if (status) {
+                    filtered = filtered.filter(p => p.status === status);
+                }
+                
+                if (chapter) {
+                    filtered = filtered.filter(p => p.chapter === chapter);
+                }
+
+                this.filteredProblems = filtered;
+                this.renderProblemList();
+                this.updateStats();
+            }      
+      toggleAdvancedFilters() {
+                const panel = document.getElementById('advancedFiltersPanel');
+                const button = document.getElementById('advancedSearchToggle');
+                
+                if (panel.style.display === 'none') {
+                    panel.style.display = 'block';
+                    button.innerHTML = '<i class="fas fa-times me-1"></i>Hide Filters';
+                    button.classList.remove('btn-outline-primary');
+                    button.classList.add('btn-primary');
+                } else {
+                    panel.style.display = 'none';
+                    button.innerHTML = '<i class="fas fa-sliders-h me-1"></i>Advanced Filters';
+                    button.classList.remove('btn-primary');
+                    button.classList.add('btn-outline-primary');
+                }
+            }
+
+            clearAllFilters() {
+                document.getElementById('globalSearch').value = '';
+                document.getElementById('difficultyFilter').value = '';
+                document.getElementById('typeFilter').value = '';
+                document.getElementById('statusFilter').value = '';
+                document.getElementById('chapterFilter').value = '';
+                
+                this.filteredProblems = [...this.problems];
+                this.renderProblemList();
+                this.updateStats();
+                
+                this.showToast('All filters cleared!', 'info');
+            }
+
+            createSubjectTabs() {
+                const tabsContainer = document.getElementById('subjectTabs');
+                
+                Array.from(this.subjects).sort().forEach(subject => {
+                    const subjectProblems = this.problems.filter(p => p.subject === subject);
+                    const tabId = `${subject.toLowerCase().replace(/\s+/g, '-')}-tab`;
+                    const contentId = `${subject.toLowerCase().replace(/\s+/g, '-')}-content`;
+                    
+                    const tabItem = document.createElement('li');
+                    tabItem.className = 'nav-item';
+                    tabItem.innerHTML = `
+                        <button class="nav-link subject-tab" id="${tabId}" data-bs-toggle="tab" 
+                                data-bs-target="#${contentId}" type="button" role="tab"
+                                data-subject="${subject}">
+                            <i class="fas fa-${this.getSubjectIcon(subject)} me-2"></i>${subject}
+                            <span class="badge bg-primary ms-2">${subjectProblems.length}</span>
+                        </button>
+                    `;
+                    tabsContainer.appendChild(tabItem);
+                });
+            }
+
+            getSubjectIcon(subject) {
+                const icons = {
+                    'physics': 'atom',
+                    'mathematics': 'calculator',
+                    'chemistry': 'flask',
+                    'biology': 'dna',
+                    'computer science': 'laptop-code'
+                };
+                return icons[subject.toLowerCase()] || 'book';
+            }     
+       renderProblemList() {
+                const container = document.getElementById('problemList');
+                container.innerHTML = '';
+
+                if (this.filteredProblems.length === 0) {
+                    container.innerHTML = `
+                        <div class="text-center p-4 text-muted">
+                            <i class="fas fa-search fa-2x mb-2"></i>
+                            <p>No problems found</p>
+                            <small>Try adjusting your filters or search terms</small>
+                        </div>
+                    `;
+                    return;
+                }
+
+                this.filteredProblems.forEach((problem, index) => {
+                    const problemItem = document.createElement('div');
+                    problemItem.className = 'problem-item';
+                    problemItem.dataset.problemId = problem.problem_id;
+                    problemItem.innerHTML = `
+                        <div class="problem-item-content">
+                            <div class="problem-item-header">
+                                <div class="problem-item-title">${problem.problem_id}</div>
+                            </div>
+                            <div class="problem-item-meta">
+                                <span class="meta-item">
+                                    <i class="fas fa-${this.getSubjectIcon(problem.subject)} me-1"></i>
+                                    ${problem.subject || 'Unknown'}
+                                </span>
+                                <span class="meta-item">
+                                    <i class="fas fa-signal me-1"></i>
+                                    Level ${problem.difficulty || 'N/A'}
+                                </span>
+                                ${problem.chapter ? `
+                                    <span class="meta-item">
+                                        <i class="fas fa-book-open me-1"></i>
+                                        ${problem.chapter}
+                                    </span>
+                                ` : ''}
+                            </div>
+                            <div class="problem-item-tags">
+                                <span class="badge bg-${this.getTypeColor(problem.type)} type-badge">${problem.type}</span>
+                                ${(problem.topics || []).slice(0, 2).map(topic => 
+                                    `<span class="badge bg-info topic-badge">${topic}</span>`
+                                ).join('')}
+                                ${(problem.tags || []).slice(0, 2).map(tag => 
+                                    `<span class="badge bg-light text-dark tag-badge">${tag}</span>`
+                                ).join('')}
+                            </div>
+                        </div>
+                    `;
+
+                    problemItem.addEventListener('click', () => {
+                        this.selectProblem(problem, problemItem);
+                    });
+
+                    container.appendChild(problemItem);
+                });
+            }
+
+            getTypeColor(type) {
+                const colors = {
+                    'canonical': 'primary',
+                    'derived': 'success',
+                    'variant': 'warning'
+                };
+                return colors[type] || 'secondary';
+            }
+
+            selectProblem(problem, element) {
+                // Update active state
+                document.querySelectorAll('.problem-item').forEach(item => {
+                    item.classList.remove('active');
+                });
+                element.classList.add('active');
+
+                this.currentProblem = problem;
+                this.loadProblemDetails(problem);
+            }    
+        loadProblemDetails(problem) {
+                const detailContainer = document.getElementById('problemDetail');
+                
+                detailContainer.innerHTML = `
+                    <div class="p-4">
+                        <div class="problem-detail-header mb-4">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <h2 class="h3 mb-2">
+                                        <i class="fas fa-${this.getSubjectIcon(problem.subject)} me-2 text-primary"></i>
+                                        ${problem.problem_id}
+                                    </h2>
+                                    <div class="mb-2">
+                                        <span class="badge bg-${this.getTypeColor(problem.type)} me-2">${problem.type.toUpperCase()}</span>
+                                        <span class="badge bg-secondary me-2">${problem.subject}</span>
+                                        <span class="badge bg-info">Level ${problem.difficulty}</span>
+                                        <span class="badge bg-success ms-2">${problem.status}</span>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            ${problem.chapter ? `<p class="mb-1"><strong>Chapter:</strong> ${problem.chapter}</p>` : ''}
+                            ${(problem.topics || []).length > 0 ? `
+                                <p class="mb-1"><strong>Topics:</strong> ${problem.topics.join(', ')}</p>
+                            ` : ''}
+                            ${(problem.tags || []).length > 0 ? `
+                                <p class="mb-0"><strong>Tags:</strong> 
+                                    ${problem.tags.map(tag => `<span class="badge bg-light text-dark me-1">${tag}</span>`).join('')}
+                                </p>
+                            ` : ''}
+                        </div>
+                        
+                        <div class="problem-content">
+                            <div class="card">
+                                <div class="card-header">
+                                    <h5 class="mb-0">Problem Content</h5>
+                                </div>
+                                <div class="card-body">
+                                    <p class="text-muted">This is a demo problem for testing the enhanced dashboard interface.</p>
+                                    <p>Problem content would be displayed here in a real implementation, including:</p>
+                                    <ul>
+                                        <li>LaTeX-rendered mathematical content</li>
+                                        <li>Problem statement and questions</li>
+                                        <li>Solution steps and explanations</li>
+                                        <li>Related problems and variants</li>
+                                    </ul>
+                                </div>
+                            </div>
+                            
+                            <div class="card mt-3">
+                                <div class="card-header">
+                                    <h5 class="mb-0">Problem Statistics</h5>
+                                </div>
+                                <div class="card-body">
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <p><strong>Created:</strong> ${new Date(problem.created_at).toLocaleDateString()}</p>
+                                            <p><strong>Type:</strong> ${problem.type}</p>
+                                            <p><strong>Status:</strong> ${problem.status}</p>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <p><strong>Subject:</strong> ${problem.subject}</p>
+                                            <p><strong>Difficulty:</strong> Level ${problem.difficulty}</p>
+                                            <p><strong>Topics:</strong> ${(problem.topics || []).length}</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            updateStats() {
+                const canonical = this.filteredProblems.filter(p => p.type === 'canonical').length;
+                const derived = this.filteredProblems.filter(p => p.type === 'derived').length;
+                const variant = this.filteredProblems.filter(p => p.type === 'variant').length;
+                
+                document.getElementById('totalProblems').textContent = this.filteredProblems.length;
+                document.getElementById('canonicalCount').textContent = canonical;
+                document.getElementById('derivedCount').textContent = derived;
+                document.getElementById('variantCount').textContent = variant;
+                document.getElementById('allSubjectsCount').textContent = this.filteredProblems.length;
+                document.getElementById('problemCount').textContent = this.filteredProblems.length;
+            }
+
+            showToast(message, type = 'info') {
+                const toast = document.createElement('div');
+                toast.className = `alert alert-${type} position-fixed`;
+                toast.style.cssText = `
+                    top: 20px;
+                    right: 20px;
+                    z-index: 9999;
+                    min-width: 300px;
+                    animation: slideIn 0.3s ease;
+                `;
+                toast.innerHTML = `
+                    <div class="d-flex align-items-center">
+                        <i class="fas fa-${type === 'success' ? 'check' : type === 'error' ? 'times' : 'info'}-circle me-2"></i>
+                        ${message}
+                        <button type="button" class="btn-close ms-auto" onclick="this.parentElement.parentElement.remove()"></button>
+                    </div>
+                `;
+                
+                document.body.appendChild(toast);
+                
+                setTimeout(() => {
+                    if (toast.parentElement) {
+                        toast.remove();
+                    }
+                }, 3000);
+            }
+        }
+
+        // Initialize dashboard when page loads
+        let dashboard;
+        document.addEventListener('DOMContentLoaded', function() {
+            dashboard = new ProblemDashboard();
+        });
+    </script>
+</body>
+</html>

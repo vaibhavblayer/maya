@@ -1,0 +1,167 @@
+[
+  {
+    "problem_id": "phy_mechanics_001",
+    "type": "canonical",
+    "subject": "Physics",
+    "chapter": "Classical Mechanics",
+    "topics": [
+      "kinematics",
+      "projectile motion"
+    ],
+    "difficulty": 2,
+    "tags": [
+      "calculation",
+      "physics",
+      "motion"
+    ],
+    "status": "approved",
+    "created_at": "2024-01-15T10:00:00Z"
+  },
+  {
+    "problem_id": "phy_mechanics_001_mcq_single",
+    "type": "derived",
+    "subject": "Physics",
+    "chapter": "Classical Mechanics",
+    "topics": [
+      "kinematics"
+    ],
+    "difficulty": 2,
+    "tags": [
+      "mcq",
+      "multiple-choice"
+    ],
+    "status": "approved",
+    "created_at": "2024-01-15T11:00:00Z"
+  },
+  {
+    "problem_id": "phy_mechanics_001_integer_single",
+    "type": "derived",
+    "subject": "Physics",
+    "chapter": "Classical Mechanics",
+    "topics": [
+      "kinematics"
+    ],
+    "difficulty": 2,
+    "tags": [
+      "integer",
+      "numerical"
+    ],
+    "status": "approved",
+    "created_at": "2024-01-15T11:30:00Z"
+  },
+  {
+    "problem_id": "phy_mechanics_001_var_001",
+    "type": "variant",
+    "subject": "Physics",
+    "chapter": "Classical Mechanics",
+    "topics": [
+      "kinematics"
+    ],
+    "difficulty": 2,
+    "tags": [
+      "variant",
+      "alternative"
+    ],
+    "status": "approved",
+    "created_at": "2024-01-15T12:00:00Z"
+  },
+  {
+    "problem_id": "phy_mechanics_001_var_002",
+    "type": "variant",
+    "subject": "Physics",
+    "chapter": "Classical Mechanics",
+    "topics": [
+      "kinematics"
+    ],
+    "difficulty": 3,
+    "tags": [
+      "variant",
+      "challenging"
+    ],
+    "status": "approved",
+    "created_at": "2024-01-15T12:30:00Z"
+  },
+  {
+    "problem_id": "math_algebra_001",
+    "type": "canonical",
+    "subject": "Mathematics",
+    "chapter": "Algebra",
+    "topics": [
+      "quadratic equations",
+      "factoring"
+    ],
+    "difficulty": 2,
+    "tags": [
+      "algebra",
+      "equations"
+    ],
+    "status": "approved",
+    "created_at": "2024-01-16T10:00:00Z"
+  },
+  {
+    "problem_id": "math_algebra_001_mcq_single",
+    "type": "derived",
+    "subject": "Mathematics",
+    "chapter": "Algebra",
+    "topics": [
+      "quadratic equations"
+    ],
+    "difficulty": 2,
+    "tags": [
+      "mcq",
+      "algebra"
+    ],
+    "status": "approved",
+    "created_at": "2024-01-16T11:00:00Z"
+  },
+  {
+    "problem_id": "math_calculus_001",
+    "type": "canonical",
+    "subject": "Mathematics",
+    "chapter": "Calculus",
+    "topics": [
+      "derivatives",
+      "limits"
+    ],
+    "difficulty": 3,
+    "tags": [
+      "calculus",
+      "advanced"
+    ],
+    "status": "approved",
+    "created_at": "2024-01-17T10:00:00Z"
+  },
+  {
+    "problem_id": "chem_organic_001",
+    "type": "canonical",
+    "subject": "Chemistry",
+    "chapter": "Organic Chemistry",
+    "topics": [
+      "hydrocarbons",
+      "nomenclature"
+    ],
+    "difficulty": 2,
+    "tags": [
+      "organic",
+      "naming"
+    ],
+    "status": "approved",
+    "created_at": "2024-01-18T10:00:00Z"
+  },
+  {
+    "problem_id": "chem_organic_001_essay_short",
+    "type": "derived",
+    "subject": "Chemistry",
+    "chapter": "Organic Chemistry",
+    "topics": [
+      "hydrocarbons"
+    ],
+    "difficulty": 3,
+    "tags": [
+      "essay",
+      "explanation"
+    ],
+    "status": "approved",
+    "created_at": "2024-01-18T11:00:00Z"
+  }
+]

@@ -1,0 +1,319 @@
+[
+  {
+    "problem_id": "phy_mechanics_001",
+    "type": "canonical",
+    "subject": "Physics",
+    "chapter": "Classical Mechanics",
+    "topics": [
+      "kinematics",
+      "projectile motion",
+      "vectors"
+    ],
+    "difficulty": 2,
+    "tags": [
+      "calculation",
+      "physics",
+      "motion",
+      "beginner"
+    ],
+    "status": "approved",
+    "created_at": "2024-01-15T10:00:00Z"
+  },
+  {
+    "problem_id": "phy_mechanics_001_mcq_single",
+    "type": "derived",
+    "subject": "Physics",
+    "chapter": "Classical Mechanics",
+    "topics": [
+      "kinematics",
+      "projectile motion"
+    ],
+    "difficulty": 2,
+    "tags": [
+      "mcq",
+      "multiple-choice",
+      "quick"
+    ],
+    "status": "approved",
+    "created_at": "2024-01-15T11:00:00Z"
+  },
+  {
+    "problem_id": "phy_mechanics_001_integer_single",
+    "type": "derived",
+    "subject": "Physics",
+    "chapter": "Classical Mechanics",
+    "topics": [
+      "kinematics"
+    ],
+    "difficulty": 2,
+    "tags": [
+      "integer",
+      "numerical",
+      "calculation"
+    ],
+    "status": "approved",
+    "created_at": "2024-01-15T11:30:00Z"
+  },
+  {
+    "problem_id": "phy_mechanics_001_var_001",
+    "type": "variant",
+    "subject": "Physics",
+    "chapter": "Classical Mechanics",
+    "topics": [
+      "kinematics",
+      "projectile motion"
+    ],
+    "difficulty": 2,
+    "tags": [
+      "variant",
+      "alternative",
+      "practice"
+    ],
+    "status": "approved",
+    "created_at": "2024-01-15T12:00:00Z"
+  },
+  {
+    "problem_id": "phy_mechanics_001_var_002",
+    "type": "variant",
+    "subject": "Physics",
+    "chapter": "Classical Mechanics",
+    "topics": [
+      "kinematics",
+      "projectile motion"
+    ],
+    "difficulty": 3,
+    "tags": [
+      "variant",
+      "challenging",
+      "advanced"
+    ],
+    "status": "approved",
+    "created_at": "2024-01-15T12:30:00Z"
+  },
+  {
+    "problem_id": "phy_thermo_001",
+    "type": "canonical",
+    "subject": "Physics",
+    "chapter": "Thermodynamics",
+    "topics": [
+      "heat transfer",
+      "entropy",
+      "ideal gas"
+    ],
+    "difficulty": 3,
+    "tags": [
+      "thermodynamics",
+      "heat",
+      "advanced"
+    ],
+    "status": "approved",
+    "created_at": "2024-01-20T10:00:00Z"
+  },
+  {
+    "problem_id": "phy_thermo_001_essay_long",
+    "type": "derived",
+    "subject": "Physics",
+    "chapter": "Thermodynamics",
+    "topics": [
+      "heat transfer",
+      "entropy"
+    ],
+    "difficulty": 4,
+    "tags": [
+      "essay",
+      "explanation",
+      "theory"
+    ],
+    "status": "draft",
+    "created_at": "2024-01-20T11:00:00Z"
+  },
+  {
+    "problem_id": "math_algebra_001",
+    "type": "canonical",
+    "subject": "Mathematics",
+    "chapter": "Algebra",
+    "topics": [
+      "quadratic equations",
+      "factoring",
+      "polynomials"
+    ],
+    "difficulty": 2,
+    "tags": [
+      "algebra",
+      "equations",
+      "intermediate"
+    ],
+    "status": "approved",
+    "created_at": "2024-01-16T10:00:00Z"
+  },
+  {
+    "problem_id": "math_algebra_001_mcq_single",
+    "type": "derived",
+    "subject": "Mathematics",
+    "chapter": "Algebra",
+    "topics": [
+      "quadratic equations",
+      "factoring"
+    ],
+    "difficulty": 2,
+    "tags": [
+      "mcq",
+      "algebra",
+      "quick"
+    ],
+    "status": "approved",
+    "created_at": "2024-01-16T11:00:00Z"
+  },
+  {
+    "problem_id": "math_algebra_002",
+    "type": "canonical",
+    "subject": "Mathematics",
+    "chapter": "Algebra",
+    "topics": [
+      "linear equations",
+      "systems",
+      "matrices"
+    ],
+    "difficulty": 3,
+    "tags": [
+      "algebra",
+      "systems",
+      "matrices",
+      "advanced"
+    ],
+    "status": "review",
+    "created_at": "2024-01-25T10:00:00Z"
+  },
+  {
+    "problem_id": "math_calculus_001",
+    "type": "canonical",
+    "subject": "Mathematics",
+    "chapter": "Calculus",
+    "topics": [
+      "derivatives",
+      "limits",
+      "continuity"
+    ],
+    "difficulty": 4,
+    "tags": [
+      "calculus",
+      "derivatives",
+      "advanced",
+      "theory"
+    ],
+    "status": "approved",
+    "created_at": "2024-01-17T10:00:00Z"
+  },
+  {
+    "problem_id": "math_calculus_001_var_001",
+    "type": "variant",
+    "subject": "Mathematics",
+    "chapter": "Calculus",
+    "topics": [
+      "derivatives",
+      "chain rule"
+    ],
+    "difficulty": 4,
+    "tags": [
+      "variant",
+      "calculus",
+      "challenging"
+    ],
+    "status": "approved",
+    "created_at": "2024-01-17T12:00:00Z"
+  },
+  {
+    "problem_id": "chem_organic_001",
+    "type": "canonical",
+    "subject": "Chemistry",
+    "chapter": "Organic Chemistry",
+    "topics": [
+      "hydrocarbons",
+      "nomenclature",
+      "isomers"
+    ],
+    "difficulty": 2,
+    "tags": [
+      "organic",
+      "naming",
+      "structures"
+    ],
+    "status": "approved",
+    "created_at": "2024-01-18T10:00:00Z"
+  },
+  {
+    "problem_id": "chem_organic_001_essay_short",
+    "type": "derived",
+    "subject": "Chemistry",
+    "chapter": "Organic Chemistry",
+    "topics": [
+      "hydrocarbons",
+      "nomenclature"
+    ],
+    "difficulty": 3,
+    "tags": [
+      "essay",
+      "explanation",
+      "organic"
+    ],
+    "status": "approved",
+    "created_at": "2024-01-18T11:00:00Z"
+  },
+  {
+    "problem_id": "chem_inorganic_001",
+    "type": "canonical",
+    "subject": "Chemistry",
+    "chapter": "Inorganic Chemistry",
+    "topics": [
+      "periodic table",
+      "bonding",
+      "crystal structures"
+    ],
+    "difficulty": 3,
+    "tags": [
+      "inorganic",
+      "bonding",
+      "structures",
+      "intermediate"
+    ],
+    "status": "draft",
+    "created_at": "2024-02-01T10:00:00Z"
+  },
+  {
+    "problem_id": "bio_genetics_001",
+    "type": "canonical",
+    "subject": "Biology",
+    "chapter": "Genetics",
+    "topics": [
+      "DNA",
+      "inheritance",
+      "mutations"
+    ],
+    "difficulty": 3,
+    "tags": [
+      "genetics",
+      "DNA",
+      "heredity"
+    ],
+    "status": "approved",
+    "created_at": "2024-01-22T10:00:00Z"
+  },
+  {
+    "problem_id": "bio_genetics_001_mcq_multiple",
+    "type": "derived",
+    "subject": "Biology",
+    "chapter": "Genetics",
+    "topics": [
+      "DNA",
+      "inheritance"
+    ],
+    "difficulty": 2,
+    "tags": [
+      "mcq",
+      "genetics",
+      "multiple-choice"
+    ],
+    "status": "review",
+    "created_at": "2024-01-22T11:00:00Z"
+  }
+]

@@ -1,0 +1,29 @@
+project_name: "Sample Physics Problems"
+storage_type: "git"
+default_subject: "physics"
+latex_template: "physics_standard"
+
+git_workflow:
+  default_branch: "main"
+  draft_branch: "draft"
+  auto_commit: false
+
+validation:
+  latex_syntax: true
+  metadata_schema: true
+  problem_relationships: true
+
+templates:
+  physics_standard: "templates/physics_problem.tex"
+  mcq_template: "templates/mcq_problem.tex"
+
+generation:
+  default_model: "gpt-4"
+  max_variants: 5
+  auto_generate_derived: false
+
+quality_control:
+  require_solution: true
+  min_difficulty: 1
+  max_difficulty: 5
+  required_tags: ["topic", "difficulty_level"]

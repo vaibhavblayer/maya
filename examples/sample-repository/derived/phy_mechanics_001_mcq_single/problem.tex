@@ -1,0 +1,47 @@
+\documentclass{article}
+\usepackage{amsmath}
+\usepackage{siunitx}
+
+\begin{document}
+
+\section*{Multiple Choice Question}
+
+A ball is thrown horizontally from a height of \SI{20}{\meter} with an initial velocity of \SI{15}{\meter\per\second}. What is the approximate time of flight?
+
+\textbf{Given:} $g = \SI{9.8}{\meter\per\second\squared}$
+
+\begin{enumerate}
+    \item[(A)] \SI{1.4}{\second}
+    \item[(B)] \SI{2.0}{\second}
+    \item[(C)] \SI{2.5}{\second}
+    \item[(D)] \SI{3.1}{\second}
+    \item[(E)] \SI{4.2}{\second}
+\end{enumerate}
+
+\section*{Solution}
+
+For vertical motion with initial vertical velocity = 0:
+\begin{equation}
+y = y_0 - \frac{1}{2}gt^2
+\end{equation}
+
+At impact, $y = 0$ and $y_0 = \SI{20}{\meter}$:
+\begin{align}
+0 &= 20 - \frac{1}{2} \times 9.8 \times t^2 \\
+4.9t^2 &= 20 \\
+t^2 &= \frac{20}{4.9} \approx 4.08 \\
+t &= \sqrt{4.08} \approx \SI{2.0}{\second}
+\end{align}
+
+\textbf{Answer: (B) \SI{2.0}{\second}}
+
+\section*{Explanation of Distractors}
+
+\begin{itemize}
+    \item \textbf{(A) \SI{1.4}{\second}}: Too small - might result from using $g = 10$ and making calculation errors
+    \item \textbf{(C) \SI{2.5}{\second}}: Might result from incorrectly including horizontal velocity in calculation
+    \item \textbf{(D) \SI{3.1}{\second}}: Could result from using wrong kinematic equation
+    \item \textbf{(E) \SI{4.2}{\second}}: Much too large - might result from major conceptual errors
+\end{itemize}
+
+\end{document}

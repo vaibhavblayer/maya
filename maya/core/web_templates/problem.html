@@ -1,0 +1,431 @@
+{% extends "base.html" %}
+
+{% block title %}{{ problem['problem_id'] }} - {{ config.site_title }}{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="{{ config.base_url }}/">Home</a></li>
+                <li class="breadcrumb-item active">{{ problem['problem_id'] }}</li>
+            </ol>
+        </nav>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-8">
+        <div class="problem-card">
+            <div class="problem-header">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <h1 class="h3 mb-2">{{ problem['problem_id'] }}</h1>
+                        {% if content.metadata %}
+                        <div class="mb-2">
+                            {% if content.metadata.subject %}
+                            <span class="badge bg-primary me-2">{{ content.metadata.subject }}</span>
+                            {% endif %}
+                            {% if content.metadata.difficulty %}
+                            <span class="badge bg-secondary difficulty-badge">Level {{ content.metadata.difficulty }}</span>
+                            {% endif %}
+                        </div>
+                        {% endif %}
+                    </div>
+                    <div class="text-end">
+                        <small class="text-muted">{{ problem.problem_type|title }} Problem</small>
+                        {% if content.metadata and content.metadata.status %}
+                        <br><span class="badge bg-success">{{ content.metadata.status|title }}</span>
+                        {% endif %}
+                    </div>
+                </div>
+                
+                {% if content.metadata %}
+                <div class="mt-3">
+                    {% if content.metadata.chapter %}
+                    <p class="mb-1"><strong>Chapter:</strong> {{ content.metadata.chapter }}</p>
+                    {% endif %}
+                    {% if content.metadata.topics %}
+                    <p class="mb-1"><strong>Topics:</strong> 
+                        {% for topic in content.metadata.topics %}
+                        <span class="tag">{{ topic }}</span>
+                        {% endfor %}
+                    </p>
+                    {% endif %}
+                    {% if content.metadata.tags %}
+                    <p class="mb-0"><strong>Tags:</strong> 
+                        {% for tag in content.metadata.tags %}
+                        <span class="tag">{{ tag }}</span>
+                        {% endfor %}
+                    </p>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
+            
+            <div class="problem-content">
+                {% if content.latex %}
+                <div class="latex-content">
+                    <h4>Problem Statement</h4>
+                    <div class="border p-3 bg-light rounded">
+                        {{ content.latex|safe }}
+                    </div>
+                </div>
+                {% endif %}
+                
+                {% if content.solution and (not config.show_solutions is defined or config.show_solutions) %}
+                <div class="latex-content mt-4">
+                    <h4>Solution</h4>
+                    <div class="border p-3 bg-light rounded">
+                        {{ content.solution|safe }}
+                    </div>
+                </div>
+                {% endif %}
+                
+                <!-- Full-width Derived Problems and Variants Section -->
+                <div class="mt-5">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="card h-100">
+                                <div class="card-header bg-primary text-white">
+                                    <h5 class="card-title mb-0">
+                                        <i class="bi bi-arrow-right-circle"></i> Derived Problems
+                                    </h5>
+                                </div>
+                                <div class="card-body">
+                                    <p class="card-text">Different formats of this problem:</p>
+                                    <div id="fullDerivedList">
+                                        <div class="text-center">
+                                            <div class="spinner-border spinner-border-sm" role="status">
+                                                <span class="visually-hidden">Loading...</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card h-100">
+                                <div class="card-header bg-success text-white">
+                                    <h5 class="card-title mb-0">
+                                        <i class="bi bi-shuffle"></i> Problem Variants
+                                    </h5>
+                                </div>
+                                <div class="card-body">
+                                    <p class="card-text">Different versions with varied contexts:</p>
+                                    <div id="fullVariantList">
+                                        <div class="text-center">
+                                            <div class="spinner-border spinner-border-sm" role="status">
+                                                <span class="visually-hidden">Loading...</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Problem Information</h5>
+            </div>
+            <div class="card-body">
+                {% if content.metadata %}
+                <dl class="row">
+                    <dt class="col-sm-4">ID:</dt>
+                    <dd class="col-sm-8">{{ problem['problem_id'] }}</dd>
+                    
+                    <dt class="col-sm-4">Type:</dt>
+                    <dd class="col-sm-8">{{ problem.problem_type|title }}</dd>
+                    
+                    {% if content.metadata.created_at %}
+                    <dt class="col-sm-4">Created:</dt>
+                    <dd class="col-sm-8">{{ content.metadata.created_at[:10] }}</dd>
+                    {% endif %}
+                    
+                    {% if content.metadata.created_by %}
+                    <dt class="col-sm-4">Author:</dt>
+                    <dd class="col-sm-8">{{ content.metadata.created_by }}</dd>
+                    {% endif %}
+                    
+                    {% if content.metadata.source_file %}
+                    <dt class="col-sm-4">Source:</dt>
+                    <dd class="col-sm-8">{{ content.metadata.source_file }}</dd>
+                    {% endif %}
+                </dl>
+                {% endif %}
+                
+                <div class="mt-3">
+                    <a href="{{ config.base_url }}/api/{{ problem['problem_id'] }}.json" 
+                       class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-download"></i> JSON Data
+                    </a>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Derived Problems and Variants Section -->
+        <div class="card mt-3">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    {% if problem.problem_type == "canonical" %}
+                    Derived Problems & Variants
+                    {% else %}
+                    Related Problems
+                    {% endif %}
+                </h5>
+            </div>
+            <div class="card-body">
+                {% if problem.problem_type == "canonical" %}
+                <p class="card-text">This canonical problem may have derived problems and variants.</p>
+                {% else %}
+                <p class="card-text">Related problems in the same family.</p>
+                {% endif %}
+                
+                <!-- Derived Problems Section -->
+                <div id="derivedProblems" class="mb-4">
+                    <h6 class="text-primary mb-2">
+                        <i class="bi bi-arrow-right-circle"></i> Derived Problems
+                    </h6>
+                    <div id="derivedList">
+                        <div class="text-center">
+                            <div class="spinner-border spinner-border-sm" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Variants Section -->
+                <div id="variantProblems">
+                    <h6 class="text-success mb-2">
+                        <i class="bi bi-shuffle"></i> Variants
+                    </h6>
+                    <div id="variantList">
+                        <div class="text-center">
+                            <div class="spinner-border spinner-border-sm" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <script>
+        document.addEventListener('DOMContentLoaded', async function() {
+            try {
+                const response = await fetch('{{ config.base_url }}/api/problems.json');
+                const problems = await response.json();
+                
+                const currentProblemId = '{{ problem["problem_id"] }}';
+                const currentProblemType = '{{ problem.problem_type }}';
+                
+                let baseId = currentProblemId;
+                
+                // If this is a derived/variant problem, find the base canonical ID
+                if (currentProblemType !== 'canonical') {
+                    // Extract base ID from derived/variant naming pattern
+                    const match = currentProblemId.match(/^([^_]+(?:_[^_]+)*?)_(?:mcq|integer|essay|var_)/);
+                    if (match) {
+                        baseId = match[1];
+                    }
+                }
+                
+                // Filter derived problems
+                const derivedProblems = problems.filter(p => 
+                    p.problem_id.startsWith(baseId + '_') && 
+                    p.problem_id !== currentProblemId &&
+                    (p.type === 'derived' || p.problem_id.match(/_(?:mcq|integer|essay|fill)_/))
+                );
+                
+                // Filter variant problems
+                const variantProblems = problems.filter(p => 
+                    p.problem_id.startsWith(baseId + '_var_') && 
+                    p.problem_id !== currentProblemId
+                );
+                
+                // Render derived problems
+                const derivedDiv = document.getElementById('derivedList');
+                if (derivedProblems.length === 0) {
+                    derivedDiv.innerHTML = '<p class="text-muted small">No derived problems found.</p>';
+                } else {
+                    let derivedHtml = '<div class="list-group list-group-flush">';
+                    derivedProblems.forEach(problem => {
+                        // Extract problem type from ID
+                        let problemTypeLabel = 'Derived';
+                        let badgeClass = 'bg-info';
+                        
+                        if (problem.problem_id.includes('_mcq_')) {
+                            problemTypeLabel = 'Multiple Choice';
+                            badgeClass = 'bg-primary';
+                        } else if (problem.problem_id.includes('_integer_')) {
+                            problemTypeLabel = 'Integer Answer';
+                            badgeClass = 'bg-warning';
+                        } else if (problem.problem_id.includes('_essay_')) {
+                            problemTypeLabel = 'Essay';
+                            badgeClass = 'bg-secondary';
+                        } else if (problem.problem_id.includes('_fill_')) {
+                            problemTypeLabel = 'Fill in Blank';
+                            badgeClass = 'bg-success';
+                        }
+                        
+                        derivedHtml += `
+                            <a href="{{ config.base_url }}/problems/${problem.problem_id}.html" 
+                               class="list-group-item list-group-item-action">
+                                <div class="d-flex w-100 justify-content-between align-items-center">
+                                    <div>
+                                        <h6 class="mb-1">${problem.problem_id}</h6>
+                                        <small class="text-muted">${problemTypeLabel}</small>
+                                    </div>
+                                    <span class="badge ${badgeClass}">${problem.type || 'derived'}</span>
+                                </div>
+                            </a>
+                        `;
+                    });
+                    derivedHtml += '</div>';
+                    derivedDiv.innerHTML = derivedHtml;
+                }
+                
+                // Render variant problems
+                const variantDiv = document.getElementById('variantList');
+                if (variantProblems.length === 0) {
+                    variantDiv.innerHTML = '<p class="text-muted small">No variants found.</p>';
+                } else {
+                    let variantHtml = '<div class="list-group list-group-flush">';
+                    variantProblems.forEach(problem => {
+                        // Extract variant number from ID
+                        const varMatch = problem.problem_id.match(/_var_(\d+)/);
+                        const variantNumber = varMatch ? varMatch[1] : '?';
+                        
+                        variantHtml += `
+                            <a href="{{ config.base_url }}/problems/${problem.problem_id}.html" 
+                               class="list-group-item list-group-item-action">
+                                <div class="d-flex w-100 justify-content-between align-items-center">
+                                    <div>
+                                        <h6 class="mb-1">${problem.problem_id}</h6>
+                                        <small class="text-muted">Variant #${variantNumber}</small>
+                                    </div>
+                                    <span class="badge bg-success">${problem.type || 'variant'}</span>
+                                </div>
+                            </a>
+                        `;
+                    });
+                    variantHtml += '</div>';
+                    variantDiv.innerHTML = variantHtml;
+                }
+                
+                // Also populate the full-width sections
+                const fullDerivedDiv = document.getElementById('fullDerivedList');
+                const fullVariantDiv = document.getElementById('fullVariantList');
+                
+                if (fullDerivedDiv) {
+                    if (derivedProblems.length === 0) {
+                        fullDerivedDiv.innerHTML = '<p class="text-muted">No derived problems available yet.</p><small class="text-muted">Derived problems are different formats of the same problem (MCQ, integer answer, essay, etc.)</small>';
+                    } else {
+                        let fullDerivedHtml = '<div class="row g-2">';
+                        derivedProblems.forEach(problem => {
+                            let problemTypeLabel = 'Derived';
+                            let badgeClass = 'bg-info';
+                            let icon = 'bi-file-text';
+                            
+                            if (problem.problem_id.includes('_mcq_')) {
+                                problemTypeLabel = 'Multiple Choice';
+                                badgeClass = 'bg-primary';
+                                icon = 'bi-list-check';
+                            } else if (problem.problem_id.includes('_integer_')) {
+                                problemTypeLabel = 'Integer Answer';
+                                badgeClass = 'bg-warning';
+                                icon = 'bi-123';
+                            } else if (problem.problem_id.includes('_essay_')) {
+                                problemTypeLabel = 'Essay';
+                                badgeClass = 'bg-secondary';
+                                icon = 'bi-pencil-square';
+                            } else if (problem.problem_id.includes('_fill_')) {
+                                problemTypeLabel = 'Fill in Blank';
+                                badgeClass = 'bg-success';
+                                icon = 'bi-dash-square';
+                            }
+                            
+                            fullDerivedHtml += `
+                                <div class="col-12 mb-2">
+                                    <a href="{{ config.base_url }}/problems/${problem.problem_id}.html" 
+                                       class="card text-decoration-none h-100">
+                                        <div class="card-body p-3">
+                                            <div class="d-flex align-items-center">
+                                                <i class="bi ${icon} me-2 text-primary"></i>
+                                                <div class="flex-grow-1">
+                                                    <h6 class="card-title mb-1">${problem.problem_id}</h6>
+                                                    <p class="card-text small text-muted mb-0">${problemTypeLabel}</p>
+                                                </div>
+                                                <span class="badge ${badgeClass}">${problem.type || 'derived'}</span>
+                                            </div>
+                                        </div>
+                                    </a>
+                                </div>
+                            `;
+                        });
+                        fullDerivedHtml += '</div>';
+                        fullDerivedDiv.innerHTML = fullDerivedHtml;
+                    }
+                }
+                
+                if (fullVariantDiv) {
+                    if (variantProblems.length === 0) {
+                        fullVariantDiv.innerHTML = '<p class="text-muted">No variants available yet.</p><small class="text-muted">Variants are different versions of the same problem with varied contexts, numbers, or scenarios.</small>';
+                    } else {
+                        let fullVariantHtml = '<div class="row g-2">';
+                        variantProblems.forEach(problem => {
+                            const varMatch = problem.problem_id.match(/_var_(\d+)/);
+                            const variantNumber = varMatch ? varMatch[1] : '?';
+                            
+                            fullVariantHtml += `
+                                <div class="col-12 mb-2">
+                                    <a href="{{ config.base_url }}/problems/${problem.problem_id}.html" 
+                                       class="card text-decoration-none h-100">
+                                        <div class="card-body p-3">
+                                            <div class="d-flex align-items-center">
+                                                <i class="bi bi-shuffle me-2 text-success"></i>
+                                                <div class="flex-grow-1">
+                                                    <h6 class="card-title mb-1">${problem.problem_id}</h6>
+                                                    <p class="card-text small text-muted mb-0">Variant #${variantNumber}</p>
+                                                </div>
+                                                <span class="badge bg-success">${problem.type || 'variant'}</span>
+                                            </div>
+                                        </div>
+                                    </a>
+                                </div>
+                            `;
+                        });
+                        fullVariantHtml += '</div>';
+                        fullVariantDiv.innerHTML = fullVariantHtml;
+                    }
+                }
+                
+            } catch (error) {
+                console.error('Error loading related problems:', error);
+                document.getElementById('derivedList').innerHTML = 
+                    '<p class="text-danger small">Error loading derived problems.</p>';
+                document.getElementById('variantList').innerHTML = 
+                    '<p class="text-danger small">Error loading variants.</p>';
+                
+                // Also handle full-width sections
+                const fullDerivedDiv = document.getElementById('fullDerivedList');
+                const fullVariantDiv = document.getElementById('fullVariantList');
+                if (fullDerivedDiv) {
+                    fullDerivedDiv.innerHTML = '<p class="text-danger">Error loading derived problems.</p>';
+                }
+                if (fullVariantDiv) {
+                    fullVariantDiv.innerHTML = '<p class="text-danger">Error loading variants.</p>';
+                }
+            }
+        });
+        </script>
+    </div>
+</div>
+{% endblock %}

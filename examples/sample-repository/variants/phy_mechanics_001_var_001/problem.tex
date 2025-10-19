@@ -1,0 +1,59 @@
+\documentclass{article}
+\usepackage{amsmath}
+\usepackage{tikz}
+\usepackage{siunitx}
+
+\begin{document}
+
+\section*{Problem}
+
+A stone is thrown horizontally from a height of \SI{45}{\meter} with an initial velocity of \SI{12}{\meter\per\second}. Calculate:
+
+\begin{enumerate}
+    \item The time of flight
+    \item The horizontal distance traveled
+    \item The velocity components just before impact
+\end{enumerate}
+
+\textbf{Given:}
+\begin{itemize}
+    \item Initial height: $h_0 = \SI{45}{\meter}$
+    \item Initial horizontal velocity: $v_{0x} = \SI{12}{\meter\per\second}$
+    \item Initial vertical velocity: $v_{0y} = \SI{0}{\meter\per\second}$
+    \item Acceleration due to gravity: $g = \SI{9.8}{\meter\per\second\squared}$
+\end{itemize}
+
+\section*{Diagram}
+
+\begin{center}
+\begin{tikzpicture}[scale=0.6]
+    % Ground
+    \draw[thick] (0,0) -- (10,0);
+    \node at (5,-0.3) {Ground};
+    
+    % Building/cliff
+    \draw[thick] (0,0) -- (0,5.5);
+    \draw[thick] (0,5.5) -- (0.5,5.5);
+    
+    % Initial position
+    \fill (0.25,5.5) circle (0.1);
+    \node at (0.25,5.8) {Stone};
+    
+    % Trajectory
+    \draw[dashed, red] (0.25,5.5) parabola bend (5,3) (9.5,0);
+    
+    % Velocity vector
+    \draw[->, blue, thick] (0.25,5.5) -- (1.5,5.5);
+    \node[blue] at (0.9,5.8) {$v_{0x}$};
+    
+    % Height
+    \draw[<->] (-0.5,0) -- (-0.5,5.5);
+    \node at (-0.8,2.75) {$h_0$};
+    
+    % Distance
+    \draw[<->] (0.25,-0.5) -- (9.5,-0.5);
+    \node at (4.9,-0.8) {$x$};
+\end{tikzpicture}
+\end{center}
+
+\end{document}

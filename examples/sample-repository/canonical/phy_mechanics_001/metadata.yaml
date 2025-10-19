@@ -1,0 +1,56 @@
+problem_id: phy_mechanics_001
+type: canonical
+subject: PHYSICS
+chapter: "Mechanics - Kinematics"
+topics:
+  - "Projectile Motion"
+  - "Kinematic Equations"
+  - "Two-Dimensional Motion"
+difficulty: 2
+tags:
+  - "calculation"
+  - "2d_motion"
+  - "projectile"
+  - "kinematics"
+  - "intermediate"
+created_at: "2024-01-15T10:00:00Z"
+created_by: "example_author"
+source_file: "original_problem.tex"
+status: "approved"
+
+learning_objectives:
+  - "Apply kinematic equations to projectile motion"
+  - "Understand independence of horizontal and vertical motion"
+  - "Calculate time of flight and range for projectile motion"
+  - "Determine velocity components at any point in trajectory"
+
+prerequisites:
+  - "Basic kinematics"
+  - "Vector components"
+  - "Quadratic equations"
+
+time_estimate: 15  # minutes
+
+assessment_type: "calculation"
+solution_method: "analytical"
+
+physics_concepts:
+  - "Independence of motion components"
+  - "Constant acceleration"
+  - "Parabolic trajectory"
+
+mathematical_skills:
+  - "Quadratic equations"
+  - "Vector addition"
+  - "Trigonometry"
+
+common_mistakes:
+  - "Confusing horizontal and vertical components"
+  - "Forgetting that horizontal velocity is constant"
+  - "Sign errors in vertical motion equations"
+
+extensions:
+  - "Add air resistance effects"
+  - "Vary launch angle"
+  - "Calculate maximum height"
+  - "Determine optimal launch angle for maximum range"

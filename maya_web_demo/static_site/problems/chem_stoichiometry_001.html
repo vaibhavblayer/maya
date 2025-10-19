@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>chem_stoichiometry_001 - Maya Demo Repository</title>
+    <meta name="description" content="A demonstration of Maya's web deployment capabilities">
+    
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <!-- MathJax for LaTeX rendering -->
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']],
+                displayMath: [['$$', '$$'], ['\\[', '\\]']],
+                macros: {
+                    problem: ['\\begin{mdframed}[backgroundcolor=blue!5,linecolor=blue!30]\\textbf{Problem:}\\\\', 0],
+                    endproblem: ['\\end{mdframed}', 0],
+                    solution: ['\\begin{mdframed}[backgroundcolor=green!5,linecolor=green!30]\\textbf{Solution:}\\\\', 0],
+                    endsolution: ['\\end{mdframed}', 0]
+                },
+                environments: {
+                    problem: ['\\begin{array}{l}', '\\end{array}'],
+                    solution: ['\\begin{array}{l}', '\\end{array}']
+                }
+            }
+        };
+    </script>
+    
+    <style>
+        .problem-card {
+            border: 1px solid #dee2e6;
+            border-radius: 0.375rem;
+            margin-bottom: 1rem;
+        }
+        .problem-header {
+            background-color: #f8f9fa;
+            padding: 1rem;
+            border-bottom: 1px solid #dee2e6;
+        }
+        .problem-content {
+            padding: 1rem;
+        }
+        .tag {
+            background-color: #e9ecef;
+            color: #495057;
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.25rem;
+            font-size: 0.875rem;
+            margin-right: 0.5rem;
+        }
+        .difficulty-badge {
+            font-size: 0.875rem;
+        }
+        .latex-content {
+            font-family: 'Computer Modern', serif;
+            line-height: 1.6;
+        }
+        .problem-statement {
+            background-color: #e3f2fd;
+            border-left: 4px solid #2196f3;
+            padding: 1rem;
+            margin: 1rem 0;
+            border-radius: 0.25rem;
+        }
+        .solution-content {
+            background-color: #e8f5e8;
+            border-left: 4px solid #4caf50;
+            padding: 1rem;
+            margin: 1rem 0;
+            border-radius: 0.25rem;
+        }
+        .choices {
+            background-color: #f5f5f5;
+            padding: 0.75rem;
+            border-radius: 0.25rem;
+            margin-top: 0.5rem;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container">
+            <a class="navbar-brand" href="./">Maya Demo Repository</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="./">Home</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#" onclick="
+                            if (window.location.pathname.includes('/problems/')) {
+                                window.location.href = '../dashboard.html';
+                            } else {
+                                window.location.href = './dashboard.html';
+                            }
+                            return false;"
+                            <i class="fas fa-tachometer-alt me-1"></i>Dashboard
+                        </a>
+                    </li>
+                    
+                    <li class="nav-item">
+                        <a class="nav-link" href="./api/problems.json">API</a>
+                    </li>
+                    
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container mt-4">
+        
+<div class="row">
+    <div class="col-12">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="./">Home</a></li>
+                <li class="breadcrumb-item active">chem_stoichiometry_001</li>
+            </ol>
+        </nav>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-8">
+        <div class="problem-card">
+            <div class="problem-header">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <h1 class="h3 mb-2">chem_stoichiometry_001</h1>
+                        
+                    </div>
+                    <div class="text-end">
+                        <small class="text-muted"> Problem</small>
+                        
+                    </div>
+                </div>
+                
+                
+            </div>
+            
+            <div class="problem-content">
+                
+                <div class="latex-content">
+                    <h4>Problem Statement</h4>
+                    <div class="border p-3 bg-light rounded">
+                        
+<div class="problem-statement">
+<h4>Problem:</h4>
+<p>How many grams of water ($\text{H}_2\text{O}$) are produced when $32.0$ g of methane ($\text{CH}_4$) 
+burns completely in oxygen?</p>
+
+<p>The balanced chemical equation is:</p>
+<p>$$\text{CH}_4 + 2\text{O}_2 \rightarrow \text{CO}_2 + 2\text{H}_2\text{O}$$</p>
+
+<p><strong>Given:</strong></p>
+<ul>
+<li>Molar mass of $\text{CH}_4 = 16.0$ g/mol</li>
+<li>Molar mass of $\text{H}_2\text{O} = 18.0$ g/mol</li>
+</ul>
+</div>
+
+                    </div>
+                </div>
+                
+                
+                
+                <div class="latex-content mt-4">
+                    <h4>Solution</h4>
+                    <div class="border p-3 bg-light rounded">
+                        
+<div class="solution-content">
+<h4>Solution:</h4>
+<p><strong>Step 1:</strong> Calculate moles of methane</p>
+<p>$$\text{moles of CH}_4 = \frac{32.0 \text{ g}}{16.0 \text{ g/mol}} = 2.0 \text{ mol}$$</p>
+
+<p><strong>Step 2:</strong> Use stoichiometry from balanced equation</p>
+<p>From the equation: $1$ mol $\text{CH}_4$ produces $2$ mol $\text{H}_2\text{O}$</p>
+<p>$$\text{moles of H}_2\text{O} = 2.0 \text{ mol CH}_4 \times \frac{2 \text{ mol H}_2\text{O}}{1 \text{ mol CH}_4} = 4.0 \text{ mol H}_2\text{O}$$</p>
+
+<p><strong>Step 3:</strong> Convert to grams</p>
+<p>$$\text{mass of H}_2\text{O} = 4.0 \text{ mol} \times 18.0 \text{ g/mol} = 72.0 \text{ g}$$</p>
+
+<p><strong>Therefore, $72.0$ grams of water are produced.</strong></p>
+</div>
+
+                    </div>
+                </div>
+                
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Problem Information</h5>
+            </div>
+            <div class="card-body">
+                
+                
+                <div class="mt-3">
+                    <a href="./api/chem_stoichiometry_001.json" 
+                       class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-download"></i> JSON Data
+                    </a>
+                </div>
+            </div>
+        </div>
+        
+        
+    </div>
+</div>
+
+    </main>
+
+    <footer class="bg-light mt-5 py-4">
+        <div class="container">
+            <div class="row">
+                <div class="col-md-6">
+                    <p class="text-muted mb-0">Generated by Maya at 2025-10-19T12:43:41.615508</p>
+                </div>
+                <div class="col-md-6 text-end">
+                    <p class="text-muted mb-0">
+                        <a href="https://github.com/your-org/maya" class="text-decoration-none">Powered by Maya</a>
+                    </p>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{
+  "problem_id": "phy_mechanics_001_mcq_single",
+  "type": "derived",
+  "subject": "physics",
+  "chapter": "Classical Mechanics",
+  "topics": [
+    "kinematics",
+    "motion"
+  ],
+  "difficulty": 2,
+  "tags": [
+    "mcq",
+    "multiple-choice"
+  ],
+  "created_at": "2025-10-19T12:43:41.577090",
+  "status": "approved",
+  "content": {
+    "latex": "\n<div class=\"problem-statement\">\n<h4>Problem:</h4>\n<p>A car starts from rest and accelerates uniformly at $2 \\, \\text{m/s}^2$ for $10$ seconds. \nWhat is the distance traveled during this time?</p>\n\n<div class=\"choices\">\n<p><strong>Choices:</strong></p>\n<ol type=\"A\">\n<li>$50$ m</li>\n<li>$100$ m</li>\n<li>$150$ m</li>\n<li>$200$ m</li>\n</ol>\n</div>\n</div>\n",
+    "solution": "\n<div class=\"solution-content\">\n<h4>Solution:</h4>\n<p>Using $s = ut + \\frac{1}{2}at^2$ with $u = 0$, $a = 2 \\, \\text{m/s}^2$, $t = 10$ s:</p>\n<p>$$s = 0 + \\frac{1}{2}(2)(10)^2 = 100 \\text{ m}$$</p>\n<p><strong>The correct answer is (B) $100$ m.</strong></p>\n</div>\n"
+  }
+}

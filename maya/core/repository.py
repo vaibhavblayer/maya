@@ -250,6 +250,25 @@ class ProblemRepository:
         self._session.add(derived)
         return derived.version
 
+    def list_derived_problems(
+        self,
+        problem_id: str,
+        status: Optional[schemas.DerivedProblemStatus] = None
+    ) -> list[models.DerivedProblem]:
+        """Get all derived problems for a canonical problem."""
+        stmt = select(models.DerivedProblem).where(
+            models.DerivedProblem.problem_id == problem_id
+        )
+        if status:
+            stmt = stmt.where(models.DerivedProblem.status == status.value)
+        
+        stmt = stmt.order_by(
+            models.DerivedProblem.derived_type,
+            models.DerivedProblem.version.desc()
+        )
+        
+        return self._session.execute(stmt).scalars().all()
+
     # Privileged command helpers -------------------------------------------------
 
     def create_privileged_command(

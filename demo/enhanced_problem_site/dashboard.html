@@ -1,0 +1,991 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Maya Enhanced Problem Demo</title>
+    <meta name="description" content="Demo showcasing derived problems and variants">
+    
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <!-- MathJax for LaTeX rendering -->
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']],
+                displayMath: [['$$', '$$'], ['\\[', '\\]']],
+                macros: {
+                    problem: ['\\begin{mdframed}[backgroundcolor=blue!5,linecolor=blue!30]\\textbf{Problem:}\\\\', 0],
+                    endproblem: ['\\end{mdframed}', 0],
+                    solution: ['\\begin{mdframed}[backgroundcolor=green!5,linecolor=green!30]\\textbf{Solution:}\\\\', 0],
+                    endsolution: ['\\end{mdframed}', 0]
+                },
+                environments: {
+                    problem: ['\\begin{array}{l}', '\\end{array}'],
+                    solution: ['\\begin{array}{l}', '\\end{array}']
+                }
+            }
+        };
+    </script>
+    
+    <style>
+        .problem-card {
+            border: 1px solid #dee2e6;
+            border-radius: 0.375rem;
+            margin-bottom: 1rem;
+        }
+        .problem-header {
+            background-color: #f8f9fa;
+            padding: 1rem;
+            border-bottom: 1px solid #dee2e6;
+        }
+        .problem-content {
+            padding: 1rem;
+        }
+        .tag {
+            background-color: #e9ecef;
+            color: #495057;
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.25rem;
+            font-size: 0.875rem;
+            margin-right: 0.5rem;
+        }
+        .difficulty-badge {
+            font-size: 0.875rem;
+        }
+        .latex-content {
+            font-family: 'Computer Modern', serif;
+            line-height: 1.6;
+        }
+        .problem-statement {
+            background-color: #e3f2fd;
+            border-left: 4px solid #2196f3;
+            padding: 1rem;
+            margin: 1rem 0;
+            border-radius: 0.25rem;
+        }
+        .solution-content {
+            background-color: #e8f5e8;
+            border-left: 4px solid #4caf50;
+            padding: 1rem;
+            margin: 1rem 0;
+            border-radius: 0.25rem;
+        }
+        .choices {
+            background-color: #f5f5f5;
+            padding: 0.75rem;
+            border-radius: 0.25rem;
+            margin-top: 0.5rem;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container">
+            <a class="navbar-brand" href="./">Maya Enhanced Problem Demo</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="./">Home</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#" onclick="
+                            if (window.location.pathname.includes('/problems/')) {
+                                window.location.href = '../dashboard.html';
+                            } else {
+                                window.location.href = './dashboard.html';
+                            }
+                            return false;"
+                            <i class="fas fa-tachometer-alt me-1"></i>Dashboard
+                        </a>
+                    </li>
+                    
+                    <li class="nav-item">
+                        <a class="nav-link" href="./api/problems.json">API</a>
+                    </li>
+                    
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container mt-4">
+        
+<div class="dashboard-container">
+    <!-- Header with Stats -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="dashboard-header bg-gradient-primary text-white p-4 rounded">
+                <h1 class="h2 mb-3">Maya Enhanced Problem Demo</h1>
+                <div class="row">
+                    <div class="col-md-3">
+                        <div class="stat-card">
+                            <div class="stat-number">0</div>
+                            <div class="stat-label">Total Problems</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="stat-card">
+                            <div class="stat-number">0</div>
+                            <div class="stat-label">Canonical</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="stat-card">
+                            <div class="stat-number">0</div>
+                            <div class="stat-label">Derived</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="stat-card">
+                            <div class="stat-number">0</div>
+                            <div class="stat-label">Variants</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Search and Filters -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="search-filter-panel bg-white p-3 rounded shadow-sm">
+                <div class="row align-items-center">
+                    <div class="col-md-6">
+                        <div class="search-container">
+                            <input type="text" class="form-control form-control-lg" id="globalSearch" 
+                                   placeholder="🔍 Search problems by ID, topic, or content...">
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="filter-controls d-flex gap-2">
+                            <select class="form-select" id="difficultyFilter">
+                                <option value="">All Difficulties</option>
+                                <option value="1">Level 1 (Easy)</option>
+                                <option value="2">Level 2 (Medium)</option>
+                                <option value="3">Level 3 (Hard)</option>
+                            </select>
+                            <select class="form-select" id="typeFilter">
+                                <option value="">All Types</option>
+                                <option value="canonical">Canonical</option>
+                                <option value="derived">Derived</option>
+                                <option value="variant">Variant</option>
+                            </select>
+                            <button class="btn btn-outline-secondary" id="clearFilters">Clear</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Subject Tabs -->
+    <div class="row">
+        <div class="col-12">
+            <ul class="nav nav-tabs nav-tabs-custom mb-0" id="subjectTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="all-tab" data-bs-toggle="tab" 
+                            data-bs-target="#all-content" type="button" role="tab">
+                        <i class="fas fa-th-large me-2"></i>All Subjects
+                        <span class="badge bg-primary ms-2">0</span>
+                    </button>
+                </li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- Tab Content -->
+    <div class="tab-content dashboard-content" id="subjectTabContent">
+        <div class="tab-pane fade show active" id="all-content" role="tabpanel">
+            <div class="row g-0 h-100">
+                <!-- Sidebar -->
+                <div class="col-md-4 col-lg-3">
+                    <div class="sidebar bg-light border-end">
+                        <div class="sidebar-header p-3 border-bottom">
+                            <h6 class="mb-0">Problems <span class="badge bg-secondary" id="problemCount">0</span></h6>
+                        </div>
+                        <div class="sidebar-content">
+                            <div id="problemList" class="problem-list">
+                                <!-- Problems will be loaded here -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Main Content -->
+                <div class="col-md-8 col-lg-9">
+                    <div class="main-content">
+                        <div id="problemDetail" class="problem-detail">
+                            <div class="welcome-message text-center py-5">
+                                <i class="fas fa-arrow-left fa-3x text-muted mb-3"></i>
+                                <h4 class="text-muted">Select a problem from the sidebar</h4>
+                                <p class="text-muted">Choose any problem to view its details, solutions, and related problems.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.dashboard-container {
+    min-height: 100vh;
+}
+
+.dashboard-header {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
+.stat-card {
+    text-align: center;
+    padding: 1rem;
+}
+
+.stat-number {
+    font-size: 2rem;
+    font-weight: bold;
+    line-height: 1;
+}
+
+.stat-label {
+    font-size: 0.875rem;
+    opacity: 0.9;
+    margin-top: 0.25rem;
+}
+
+.search-filter-panel {
+    border: 1px solid #e9ecef;
+}
+
+.search-container {
+    position: relative;
+}
+
+.nav-tabs-custom {
+    border-bottom: 2px solid #e9ecef;
+}
+
+.nav-tabs-custom .nav-link {
+    border: none;
+    border-bottom: 3px solid transparent;
+    color: #6c757d;
+    font-weight: 500;
+    padding: 1rem 1.5rem;
+}
+
+.nav-tabs-custom .nav-link.active {
+    color: #495057;
+    border-bottom-color: #007bff;
+    background: none;
+}
+
+.nav-tabs-custom .nav-link:hover {
+    border-bottom-color: #007bff;
+    color: #007bff;
+}
+
+.dashboard-content {
+    background: white;
+    border: 1px solid #e9ecef;
+    border-top: none;
+    min-height: 600px;
+}
+
+.sidebar {
+    height: 600px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.sidebar-content {
+    flex: 1;
+    overflow-y: auto;
+}
+
+.problem-list {
+    padding: 0;
+}
+
+.problem-item {
+    padding: 1rem;
+    border-bottom: 1px solid #e9ecef;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.problem-item:hover {
+    background-color: #f8f9fa;
+}
+
+.problem-item.active {
+    background-color: #e3f2fd;
+    border-left: 4px solid #2196f3;
+}
+
+.problem-item-title {
+    font-weight: 600;
+    color: #495057;
+    margin-bottom: 0.25rem;
+}
+
+.problem-item-meta {
+    font-size: 0.875rem;
+    color: #6c757d;
+}
+
+.problem-item-tags {
+    margin-top: 0.5rem;
+}
+
+.problem-item-tags .badge {
+    font-size: 0.75rem;
+    margin-right: 0.25rem;
+}
+
+.main-content {
+    height: 600px;
+    overflow-y: auto;
+    padding: 2rem;
+}
+
+.problem-detail-header {
+    border-bottom: 1px solid #e9ecef;
+    padding-bottom: 1rem;
+    margin-bottom: 2rem;
+}
+
+.problem-navigation {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1rem;
+}
+
+.problem-relationships {
+    background: #f8f9fa;
+    border-radius: 0.5rem;
+    padding: 1.5rem;
+    margin-top: 2rem;
+}
+
+.relationship-group {
+    margin-bottom: 1rem;
+}
+
+.relationship-group:last-child {
+    margin-bottom: 0;
+}
+
+.relationship-title {
+    font-weight: 600;
+    color: #495057;
+    margin-bottom: 0.5rem;
+}
+
+.relationship-items {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.relationship-item {
+    background: white;
+    border: 1px solid #dee2e6;
+    border-radius: 0.25rem;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.relationship-item:hover {
+    background: #e3f2fd;
+    border-color: #2196f3;
+}
+
+.loading-spinner {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 200px;
+}
+
+@media (max-width: 768px) {
+    .dashboard-content {
+        min-height: auto;
+    }
+    
+    .sidebar {
+        height: 300px;
+    }
+    
+    .main-content {
+        height: auto;
+        min-height: 400px;
+    }
+    
+    .filter-controls {
+        margin-top: 1rem;
+    }
+    
+    .stat-card {
+        padding: 0.5rem;
+    }
+    
+    .stat-number {
+        font-size: 1.5rem;
+    }
+}
+</style>
+
+<script>
+// Embed problem data to avoid CORS issues with local files
+window.MAYA_PROBLEMS_DATA = [];
+
+class ProblemDashboard {
+    constructor() {
+        this.problems = [];
+        this.filteredProblems = [];
+        this.currentProblem = null;
+        this.subjects = new Set();
+        this.init();
+    }
+
+    async init() {
+        await this.loadProblems();
+        this.setupEventListeners();
+        this.createSubjectTabs();
+        this.renderProblemList();
+    }
+
+    async loadProblems() {
+        try {
+            // Try to load from embedded data first, then fallback to fetch
+            if (window.MAYA_PROBLEMS_DATA) {
+                console.log('Loading problems from embedded data...');
+                this.problems = window.MAYA_PROBLEMS_DATA;
+            } else {
+                console.log('Loading problems from API...');
+                const response = await fetch('./api/problems.json');
+                console.log('Response status:', response.status);
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                this.problems = await response.json();
+            }
+            
+            console.log('Loaded problems:', this.problems.length);
+            this.filteredProblems = [...this.problems];
+            
+            // Extract subjects
+            this.problems.forEach(problem => {
+                if (problem.subject) {
+                    this.subjects.add(problem.subject);
+                }
+            });
+        } catch (error) {
+            console.error('Error loading problems:', error);
+            // Fallback: try to show some basic info
+            this.problems = [];
+            this.filteredProblems = [];
+        }
+    }
+
+    createSubjectTabs() {
+        const tabsContainer = document.getElementById('subjectTabs');
+        const contentContainer = document.getElementById('subjectTabContent');
+        
+        // Update "All" tab count
+        const allTab = document.querySelector('#all-tab .badge');
+        allTab.textContent = this.problems.length;
+        
+        // Create subject tabs
+        Array.from(this.subjects).sort().forEach(subject => {
+            const subjectProblems = this.problems.filter(p => p.subject === subject);
+            const tabId = `${subject.toLowerCase().replace(/\s+/g, '-')}-tab`;
+            const contentId = `${subject.toLowerCase().replace(/\s+/g, '-')}-content`;
+            
+            // Create tab
+            const tabItem = document.createElement('li');
+            tabItem.className = 'nav-item';
+            tabItem.innerHTML = `
+                <button class="nav-link" id="${tabId}" data-bs-toggle="tab" 
+                        data-bs-target="#${contentId}" type="button" role="tab"
+                        data-subject="${subject}">
+                    <i class="fas fa-${this.getSubjectIcon(subject)} me-2"></i>${subject}
+                    <span class="badge bg-primary ms-2">${subjectProblems.length}</span>
+                </button>
+            `;
+            tabsContainer.appendChild(tabItem);
+            
+            // Create content
+            const contentPane = document.createElement('div');
+            contentPane.className = 'tab-pane fade';
+            contentPane.id = contentId;
+            contentPane.setAttribute('role', 'tabpanel');
+            contentPane.innerHTML = `
+                <div class="row g-0 h-100">
+                    <div class="col-md-4 col-lg-3">
+                        <div class="sidebar bg-light border-end">
+                            <div class="sidebar-header p-3 border-bottom">
+                                <h6 class="mb-0">${subject} Problems <span class="badge bg-secondary">${subjectProblems.length}</span></h6>
+                            </div>
+                            <div class="sidebar-content">
+                                <div class="problem-list" data-subject="${subject}">
+                                    <!-- Problems will be loaded here -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-8 col-lg-9">
+                        <div class="main-content">
+                            <div class="problem-detail">
+                                <div class="welcome-message text-center py-5">
+                                    <i class="fas fa-${this.getSubjectIcon(subject)} fa-3x text-muted mb-3"></i>
+                                    <h4 class="text-muted">Select a ${subject} problem</h4>
+                                    <p class="text-muted">Choose any problem to view its details and solutions.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            contentContainer.appendChild(contentPane);
+        });
+    }
+
+    getSubjectIcon(subject) {
+        const icons = {
+            'physics': 'atom',
+            'mathematics': 'calculator',
+            'chemistry': 'flask',
+            'biology': 'dna',
+            'computer science': 'laptop-code'
+        };
+        return icons[subject.toLowerCase()] || 'book';
+    }
+
+    setupEventListeners() {
+        // Global search
+        document.getElementById('globalSearch').addEventListener('input', (e) => {
+            this.handleSearch(e.target.value);
+        });
+
+        // Filters
+        document.getElementById('difficultyFilter').addEventListener('change', () => {
+            this.applyFilters();
+        });
+
+        document.getElementById('typeFilter').addEventListener('change', () => {
+            this.applyFilters();
+        });
+
+        document.getElementById('clearFilters').addEventListener('click', () => {
+            this.clearFilters();
+        });
+
+        // Tab switching
+        document.addEventListener('shown.bs.tab', (e) => {
+            const subject = e.target.dataset.subject;
+            console.log('Tab switched to subject:', subject);
+            this.renderProblemList(subject);
+            
+            // Clear current problem selection when switching tabs
+            document.querySelectorAll('.problem-detail').forEach(container => {
+                container.innerHTML = `
+                    <div class="welcome-message text-center py-5">
+                        <i class="fas fa-${subject ? this.getSubjectIcon(subject) : 'th-large'} fa-3x text-muted mb-3"></i>
+                        <h4 class="text-muted">Select a ${subject || ''} problem</h4>
+                        <p class="text-muted">Choose any problem to view its details and solutions.</p>
+                    </div>
+                `;
+            });
+        });
+    }
+
+    handleSearch(query) {
+        if (!query.trim()) {
+            this.filteredProblems = [...this.problems];
+        } else {
+            const searchTerm = query.toLowerCase();
+            this.filteredProblems = this.problems.filter(problem => 
+                problem.problem_id.toLowerCase().includes(searchTerm) ||
+                (problem.subject && problem.subject.toLowerCase().includes(searchTerm)) ||
+                (problem.chapter && problem.chapter.toLowerCase().includes(searchTerm)) ||
+                (problem.topics && problem.topics.some(topic => topic.toLowerCase().includes(searchTerm))) ||
+                (problem.tags && problem.tags.some(tag => tag.toLowerCase().includes(searchTerm)))
+            );
+        }
+        this.applyFilters();
+    }
+
+    applyFilters() {
+        const difficulty = document.getElementById('difficultyFilter').value;
+        const type = document.getElementById('typeFilter').value;
+
+        let filtered = [...this.filteredProblems];
+
+        if (difficulty) {
+            filtered = filtered.filter(p => p.difficulty == difficulty);
+        }
+
+        if (type) {
+            filtered = filtered.filter(p => p.type === type);
+        }
+
+        this.filteredProblems = filtered;
+        this.renderProblemList();
+        this.updateProblemCount();
+    }
+
+    clearFilters() {
+        document.getElementById('globalSearch').value = '';
+        document.getElementById('difficultyFilter').value = '';
+        document.getElementById('typeFilter').value = '';
+        this.filteredProblems = [...this.problems];
+        this.renderProblemList();
+        this.updateProblemCount();
+    }
+
+    renderProblemList(subject = null) {
+        // If subject is specified, only update that subject's container
+        // Otherwise, update all containers
+        const containers = subject ? 
+            [document.querySelector(`[data-subject="${subject}"]`)] :
+            document.querySelectorAll('.problem-list');
+
+        containers.forEach(container => {
+            if (!container) return;
+
+            const containerSubject = container.dataset.subject;
+            let problemsToShow;
+            
+            if (containerSubject) {
+                // Filter by container's subject
+                problemsToShow = this.filteredProblems.filter(p => p.subject === containerSubject);
+            } else {
+                // Show all filtered problems (for "All Subjects" tab)
+                problemsToShow = this.filteredProblems;
+            }
+
+            container.innerHTML = '';
+
+            if (problemsToShow.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center p-4 text-muted">
+                        <i class="fas fa-search fa-2x mb-2"></i>
+                        <p>No problems found</p>
+                    </div>
+                `;
+                return;
+            }
+
+            problemsToShow.forEach(problem => {
+                const problemItem = document.createElement('div');
+                problemItem.className = 'problem-item';
+                problemItem.dataset.problemId = problem.problem_id;
+                problemItem.innerHTML = `
+                    <div class="problem-item-title">${problem.problem_id}</div>
+                    <div class="problem-item-meta">
+                        ${problem.subject || 'Unknown'} • Level ${problem.difficulty || 'N/A'}
+                    </div>
+                    <div class="problem-item-tags">
+                        <span class="badge bg-${this.getTypeColor(problem.type)}">${problem.type}</span>
+                        ${(problem.tags || []).slice(0, 2).map(tag => 
+                            `<span class="badge bg-light text-dark">${tag}</span>`
+                        ).join('')}
+                    </div>
+                `;
+
+                problemItem.addEventListener('click', () => {
+                    this.selectProblem(problem, problemItem);
+                });
+
+                container.appendChild(problemItem);
+            });
+        });
+    }
+
+    getTypeColor(type) {
+        const colors = {
+            'canonical': 'primary',
+            'derived': 'success',
+            'variant': 'warning'
+        };
+        return colors[type] || 'secondary';
+    }
+
+    async selectProblem(problem, element) {
+        // Update active state
+        document.querySelectorAll('.problem-item').forEach(item => {
+            item.classList.remove('active');
+        });
+        element.classList.add('active');
+
+        this.currentProblem = problem;
+
+        // Load problem details
+        await this.loadProblemDetails(problem);
+    }
+
+    async loadProblemDetails(problem) {
+        const detailContainers = document.querySelectorAll('.problem-detail');
+        
+        detailContainers.forEach(container => {
+            container.innerHTML = `
+                <div class="loading-spinner">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                </div>
+            `;
+        });
+
+        try {
+            console.log('Loading problem details for:', problem.problem_id);
+            
+            // Use embedded content if available
+            let fullProblem = problem;
+            if (problem.content) {
+                fullProblem = {
+                    problem_id: problem.problem_id,
+                    type: problem.type,
+                    metadata: problem,
+                    content: problem.content
+                };
+            } else {
+                // Fallback for problems without embedded content
+                fullProblem = {
+                    problem_id: problem.problem_id,
+                    type: problem.type,
+                    metadata: problem,
+                    content: {
+                        latex: `<div class="problem-statement"><h4>Problem:</h4><p>Content for ${problem.problem_id} - click individual problem page for full content.</p></div>`,
+                        solution: `<div class="solution-content"><h4>Solution:</h4><p>Solution available on individual problem page.</p></div>`
+                    }
+                };
+            }
+            
+            console.log('Using problem data:', fullProblem);
+
+            const content = this.renderProblemDetail(fullProblem);
+            detailContainers.forEach(container => {
+                container.innerHTML = content;
+            });
+
+            // Re-render MathJax
+            if (window.MathJax) {
+                MathJax.typesetPromise();
+            }
+
+        } catch (error) {
+            console.error('Error loading problem details:', error);
+            detailContainers.forEach(container => {
+                container.innerHTML = `
+                    <div class="alert alert-danger">
+                        <h5>Error Loading Problem</h5>
+                        <p>Could not load details for ${problem.problem_id}</p>
+                    </div>
+                `;
+            });
+        }
+    }
+
+    renderProblemDetail(problem) {
+        const metadata = problem.metadata || {};
+        const content = problem.content || {};
+
+        return `
+            <div class="problem-detail-header">
+                <div class="problem-navigation">
+                    <h2>${problem.problem_id}</h2>
+                    <div>
+                        <a href="./problems/${problem.problem_id}.html" class="btn btn-primary btn-sm me-2" target="_blank">
+                            <i class="fas fa-external-link-alt"></i> Full Page
+                        </a>
+                        <button class="btn btn-outline-primary btn-sm me-2" onclick="dashboard.navigateProblem(-1)">
+                            <i class="fas fa-chevron-left"></i> Previous
+                        </button>
+                        <button class="btn btn-outline-primary btn-sm" onclick="dashboard.navigateProblem(1)">
+                            Next <i class="fas fa-chevron-right"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="problem-meta d-flex flex-wrap gap-2 mb-3">
+                    <span class="badge bg-${this.getTypeColor(problem.type)} fs-6">${problem.type}</span>
+                    <span class="badge bg-secondary fs-6">${metadata.subject || 'Unknown Subject'}</span>
+                    ${metadata.difficulty ? `<span class="badge bg-info fs-6">Level ${metadata.difficulty}</span>` : ''}
+                    ${metadata.chapter ? `<span class="badge bg-light text-dark fs-6">${metadata.chapter}</span>` : ''}
+                </div>
+                ${(metadata.topics || []).length > 0 ? `
+                    <div class="mb-3">
+                        <strong>Topics:</strong> ${metadata.topics.join(', ')}
+                    </div>
+                ` : ''}
+            </div>
+
+            ${content.latex ? `
+                <div class="problem-content mb-4">
+                    ${content.latex}
+                </div>
+            ` : ''}
+
+            ${content.solution ? `
+                <div class="solution-content mb-4">
+                    ${content.solution}
+                </div>
+            ` : ''}
+
+            <div class="problem-relationships">
+                <h5><i class="fas fa-project-diagram me-2"></i>Related Problems</h5>
+                <div id="relationshipsContent">
+                    ${this.renderRelationships(problem)}
+                </div>
+            </div>
+        `;
+    }
+
+    navigateProblem(direction) {
+        if (!this.currentProblem) return;
+
+        const currentIndex = this.filteredProblems.findIndex(p => p.problem_id === this.currentProblem.problem_id);
+        let newIndex = currentIndex + direction;
+
+        if (newIndex < 0) newIndex = this.filteredProblems.length - 1;
+        if (newIndex >= this.filteredProblems.length) newIndex = 0;
+
+        const newProblem = this.filteredProblems[newIndex];
+        const problemElement = document.querySelector(`[data-problem-id="${newProblem.problem_id}"]`);
+        
+        if (problemElement) {
+            this.selectProblem(newProblem, problemElement);
+            problemElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    }
+
+    updateProblemCount() {
+        document.querySelectorAll('#problemCount').forEach(badge => {
+            badge.textContent = this.filteredProblems.length;
+        });
+    }
+
+    renderRelationships(problem) {
+        const problemId = problem.problem_id;
+        
+        // Find related problems
+        const derived = this.problems.filter(p => 
+            p.type === 'derived' && p.problem_id.startsWith(problemId + '_')
+        );
+        
+        const variants = this.problems.filter(p => 
+            p.type === 'variant' && p.problem_id.startsWith(problemId + '_var_')
+        );
+        
+        const parent = this.problems.find(p => 
+            p.type === 'canonical' && problemId.startsWith(p.problem_id + '_')
+        );
+        
+        let html = '';
+        
+        if (parent) {
+            html += `
+                <div class="relationship-group">
+                    <div class="relationship-title">Parent Problem</div>
+                    <div class="relationship-items">
+                        <div class="relationship-item" onclick="dashboard.selectProblemById('${parent.problem_id}')">
+                            ${parent.problem_id}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+        
+        if (derived.length > 0) {
+            html += `
+                <div class="relationship-group">
+                    <div class="relationship-title">Derived Problems (${derived.length})</div>
+                    <div class="relationship-items">
+                        ${derived.map(p => `
+                            <div class="relationship-item" onclick="dashboard.selectProblemById('${p.problem_id}')">
+                                ${p.problem_id}
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+        
+        if (variants.length > 0) {
+            html += `
+                <div class="relationship-group">
+                    <div class="relationship-title">Variants (${variants.length})</div>
+                    <div class="relationship-items">
+                        ${variants.map(p => `
+                            <div class="relationship-item" onclick="dashboard.selectProblemById('${p.problem_id}')">
+                                ${p.problem_id}
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+        
+        if (!html) {
+            html = '<div class="text-muted text-center py-3">No related problems found.</div>';
+        }
+        
+        return html;
+    }
+
+    selectProblemById(problemId) {
+        const problem = this.problems.find(p => p.problem_id === problemId);
+        const element = document.querySelector(`[data-problem-id="${problemId}"]`);
+        
+        if (problem && element) {
+            this.selectProblem(problem, element);
+            element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    }
+}
+
+// Initialize dashboard when page loads
+let dashboard;
+document.addEventListener('DOMContentLoaded', function() {
+    dashboard = new ProblemDashboard();
+});
+</script>
+
+    </main>
+
+    <footer class="bg-light mt-5 py-4">
+        <div class="container">
+            <div class="row">
+                <div class="col-md-6">
+                    <p class="text-muted mb-0">Generated by Maya at 2025-10-19T12:52:55.622245</p>
+                </div>
+                <div class="col-md-6 text-end">
+                    <p class="text-muted mb-0">
+                        <a href="https://github.com/your-org/maya" class="text-decoration-none">Powered by Maya</a>
+                    </p>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

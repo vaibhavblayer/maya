@@ -1,0 +1,311 @@
+{% extends "base.html" %}
+
+{% block title %}Documentation - {{ config.site_title }}{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="jumbotron bg-primary text-white p-5 rounded mb-4">
+            <h1 class="display-4">📚 Repository Documentation</h1>
+            <p class="lead">Complete guide to this Maya problem repository</p>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-3">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">📋 Table of Contents</h5>
+            </div>
+            <div class="list-group list-group-flush">
+                <a href="#overview" class="list-group-item list-group-item-action">Overview</a>
+                <a href="#structure" class="list-group-item list-group-item-action">Repository Structure</a>
+                <a href="#problems" class="list-group-item list-group-item-action">Problem Types</a>
+                <a href="#subjects" class="list-group-item list-group-item-action">Subjects & Topics</a>
+                <a href="#api" class="list-group-item list-group-item-action">API Reference</a>
+                <a href="#contributing" class="list-group-item list-group-item-action">Contributing</a>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-9">
+        <div class="card">
+            <div class="card-body">
+                <section id="overview" class="mb-5">
+                    <h2>📖 Overview</h2>
+                    <p>{{ config.description }}</p>
+                    
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="text-center p-3 bg-light rounded">
+                                <h3 class="text-primary">{{ canonical_problems|length }}</h3>
+                                <p class="mb-0">Canonical Problems</p>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="text-center p-3 bg-light rounded">
+                                <h3 class="text-success">{{ derived_problems|length }}</h3>
+                                <p class="mb-0">Derived Problems</p>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="text-center p-3 bg-light rounded">
+                                <h3 class="text-warning">{{ variant_problems|length }}</h3>
+                                <p class="mb-0">Variant Problems</p>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+                
+                <section id="structure" class="mb-5">
+                    <h2>🏗️ Repository Structure</h2>
+                    <p>This Maya repository follows a standardized directory structure:</p>
+                    
+                    <pre class="bg-light p-3 rounded"><code>repository/
+├── .maya/                  # Maya configuration
+│   ├── config.yaml        # Repository settings
+│   └── templates/         # LaTeX templates
+├── canonical/             # Original problems
+│   ├── problem_001/
+│   │   ├── problem.tex    # LaTeX content
+│   │   ├── metadata.yaml  # Problem metadata
+│   │   ├── solution.tex   # Solution (optional)
+│   │   └── assets/        # Images, diagrams
+│   └── ...
+├── derived/               # Generated variations
+│   ├── problem_001_mcq_single/
+│   │   ├── problem.tex
+│   │   ├── metadata.yaml
+│   │   └── parent.yaml    # Parent relationship
+│   └── ...
+├── variants/              # Problem variants
+│   ├── problem_001_var_001/
+│   │   ├── problem.tex
+│   │   ├── metadata.yaml
+│   │   └── parent.yaml
+│   └── ...
+└── README.md              # Repository documentation</code></pre>
+                </section>
+                
+                <section id="problems" class="mb-5">
+                    <h2>🧮 Problem Types</h2>
+                    
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="card">
+                                <div class="card-header bg-primary text-white">
+                                    <h5 class="mb-0">Canonical Problems</h5>
+                                </div>
+                                <div class="card-body">
+                                    <p>Original problems that serve as the foundation for all derived content.</p>
+                                    <ul>
+                                        <li>Complete problem statements</li>
+                                        <li>Detailed solutions</li>
+                                        <li>Rich metadata</li>
+                                        <li>Supporting assets</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-4">
+                            <div class="card">
+                                <div class="card-header bg-success text-white">
+                                    <h5 class="mb-0">Derived Problems</h5>
+                                </div>
+                                <div class="card-body">
+                                    <p>Problems generated from canonical problems in different formats.</p>
+                                    <ul>
+                                        <li>Multiple Choice (Single)</li>
+                                        <li>Multiple Choice (Multi)</li>
+                                        <li>Integer Type</li>
+                                        <li>Subjective Type</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-4">
+                            <div class="card">
+                                <div class="card-header bg-warning text-white">
+                                    <h5 class="mb-0">Variant Problems</h5>
+                                </div>
+                                <div class="card-body">
+                                    <p>Variations of canonical problems with different contexts or values.</p>
+                                    <ul>
+                                        <li>Numerical variants</li>
+                                        <li>Contextual variants</li>
+                                        <li>Conceptual variants</li>
+                                        <li>Mixed strategies</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+                
+                <section id="subjects" class="mb-5">
+                    <h2>📚 Subjects & Topics</h2>
+                    <p>This repository covers the following subjects and topics:</p>
+                    
+                    <div id="subjectsTopics">
+                        <div class="text-center">
+                            <div class="spinner-border" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+                
+                {% if config.enable_api %}
+                <section id="api" class="mb-5">
+                    <h2>🔌 API Reference</h2>
+                    <p>This repository provides a JSON API for programmatic access to problem data.</p>
+                    
+                    <div class="table-responsive">
+                        <table class="table table-striped">
+                            <thead>
+                                <tr>
+                                    <th>Endpoint</th>
+                                    <th>Method</th>
+                                    <th>Description</th>
+                                    <th>Example</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><code>/api/problems.json</code></td>
+                                    <td>GET</td>
+                                    <td>List all problems</td>
+                                    <td><a href="{{ config.base_url }}/api/problems.json" target="_blank">View</a></td>
+                                </tr>
+                                <tr>
+                                    <td><code>/api/problems/{id}.json</code></td>
+                                    <td>GET</td>
+                                    <td>Get specific problem</td>
+                                    <td><a href="{{ config.base_url }}/api/problems/{{ canonical_problems[0].problem_id if canonical_problems else 'example' }}.json" target="_blank">View</a></td>
+                                </tr>
+                                <tr>
+                                    <td><code>/api/subjects.json</code></td>
+                                    <td>GET</td>
+                                    <td>List all subjects</td>
+                                    <td><a href="{{ config.base_url }}/api/subjects.json" target="_blank">View</a></td>
+                                </tr>
+                                <tr>
+                                    <td><code>/api/tags.json</code></td>
+                                    <td>GET</td>
+                                    <td>List all tags</td>
+                                    <td><a href="{{ config.base_url }}/api/tags.json" target="_blank">View</a></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <h4>Example Usage</h4>
+                    <pre class="bg-light p-3 rounded"><code># Fetch all problems
+curl {{ config.base_url }}/api/problems.json
+
+# Search for physics problems
+curl "{{ config.base_url }}/api/problems.json" | jq '.[] | select(.subject == "physics")'
+
+# Get problem details
+curl {{ config.base_url }}/api/problems/problem_001.json</code></pre>
+                </section>
+                {% endif %}
+                
+                <section id="contributing" class="mb-5">
+                    <h2>🤝 Contributing</h2>
+                    <p>This repository uses Maya for problem management and Git for version control.</p>
+                    
+                    <h4>Getting Started</h4>
+                    <ol>
+                        <li>Clone the repository</li>
+                        <li>Install Maya: <code>pip install maya-problems</code></li>
+                        <li>Initialize: <code>maya local init</code></li>
+                        <li>Add problems: <code>maya local ingest</code></li>
+                        <li>Commit changes: <code>maya local commit</code></li>
+                    </ol>
+                    
+                    <h4>Problem Guidelines</h4>
+                    <ul>
+                        <li>Use clear, descriptive problem IDs</li>
+                        <li>Include complete metadata in <code>metadata.yaml</code></li>
+                        <li>Write LaTeX content in <code>problem.tex</code></li>
+                        <li>Provide solutions when appropriate</li>
+                        <li>Tag problems with relevant topics</li>
+                    </ul>
+                    
+                    <h4>Quality Standards</h4>
+                    <ul>
+                        <li>Mathematical notation should be clear and consistent</li>
+                        <li>Problems should be well-posed and solvable</li>
+                        <li>Difficulty levels should be appropriate</li>
+                        <li>All problems should be reviewed before merging</li>
+                    </ul>
+                </section>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', async function() {
+    try {
+        // Load subjects and topics
+        const response = await fetch('{{ config.base_url }}/api/problems.json');
+        const problems = await response.json();
+        
+        // Group by subject
+        const subjectMap = {};
+        problems.forEach(problem => {
+            const subject = problem.subject || 'Unknown';
+            if (!subjectMap[subject]) {
+                subjectMap[subject] = new Set();
+            }
+            if (problem.topics) {
+                problem.topics.forEach(topic => subjectMap[subject].add(topic));
+            }
+        });
+        
+        // Generate subjects and topics display
+        let html = '';
+        Object.keys(subjectMap).sort().forEach(subject => {
+            const topics = Array.from(subjectMap[subject]).sort();
+            html += `
+                <div class="card mb-3">
+                    <div class="card-header">
+                        <h5 class="mb-0">${subject}</h5>
+                    </div>
+                    <div class="card-body">
+                        ${topics.length > 0 ? 
+                            topics.map(topic => `<span class="badge bg-secondary me-2 mb-2">${topic}</span>`).join('') :
+                            '<span class="text-muted">No topics specified</span>'
+                        }
+                    </div>
+                </div>
+            `;
+        });
+        
+        document.getElementById('subjectsTopics').innerHTML = html;
+    } catch (error) {
+        document.getElementById('subjectsTopics').innerHTML = 
+            '<p class="text-danger">Error loading subjects and topics.</p>';
+    }
+});
+
+// Smooth scrolling for navigation links
+document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+    anchor.addEventListener('click', function (e) {
+        e.preventDefault();
+        const target = document.querySelector(this.getAttribute('href'));
+        if (target) {
+            target.scrollIntoView({
+                behavior: 'smooth',
+                block: 'start'
+            });
+        }
+    });
+});
+</script>
+{% endblock %}

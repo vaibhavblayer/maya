@@ -1,0 +1,34 @@
+# Example GitHub Pages configuration for Maya repositories
+# Place this file at .maya/web_config.yaml in your repository
+
+site_title: "My Maya Problem Repository"
+description: "A collection of mathematical problems for education and practice"
+base_url: "https://username.github.io/repository-name"
+theme: "github"
+
+# Features
+enable_api: true
+enable_search: true
+show_solutions: false  # Hide solutions in public deployment
+
+# GitHub Pages specific settings
+github_pages:
+  branch: "gh-pages"
+  workflow_file: ".github/workflows/deploy.yml"
+  
+# Site customization
+navigation:
+  - title: "Home"
+    url: "/"
+  - title: "Problems"
+    url: "/problems/"
+  - title: "API"
+    url: "/api/problems.json"
+
+# Analytics (optional)
+google_analytics: "G-XXXXXXXXXX"
+
+# Social links (optional)
+social:
+  github: "https://github.com/username/repository-name"
+  website: "https://example.com"

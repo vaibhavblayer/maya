@@ -12,7 +12,9 @@ from .commands import (
     register_pipeline_commands,
     register_status_commands,
     register_analytics_commands,
+    register_local_commands,
 )
+from .commands.performance import performance
 
 # Import existing command modules
 from .tools_cli import register_tool_command
@@ -65,6 +67,10 @@ def setup_cli() -> click.Group:
     register_pipeline_commands(cli)
     register_status_commands(cli)
     register_analytics_commands(cli)
+    register_local_commands(cli)
+    
+    # Register performance commands
+    cli.add_command(performance)
     
     # Register existing command modules
     register_tool_command(cli)

@@ -1,0 +1,21 @@
+{
+  "problem_id": "chem_stoichiometry_001",
+  "type": "canonical",
+  "subject": "chemistry",
+  "chapter": "Stoichiometry",
+  "topics": [
+    "molar mass",
+    "chemical equations"
+  ],
+  "difficulty": 3,
+  "tags": [
+    "quantitative",
+    "calculations"
+  ],
+  "created_at": "2025-10-19T12:43:41.576516",
+  "status": "approved",
+  "content": {
+    "latex": "\n<div class=\"problem-statement\">\n<h4>Problem:</h4>\n<p>How many grams of water ($\\text{H}_2\\text{O}$) are produced when $32.0$ g of methane ($\\text{CH}_4$) \nburns completely in oxygen?</p>\n\n<p>The balanced chemical equation is:</p>\n<p>$$\\text{CH}_4 + 2\\text{O}_2 \\rightarrow \\text{CO}_2 + 2\\text{H}_2\\text{O}$$</p>\n\n<p><strong>Given:</strong></p>\n<ul>\n<li>Molar mass of $\\text{CH}_4 = 16.0$ g/mol</li>\n<li>Molar mass of $\\text{H}_2\\text{O} = 18.0$ g/mol</li>\n</ul>\n</div>\n",
+    "solution": "\n<div class=\"solution-content\">\n<h4>Solution:</h4>\n<p><strong>Step 1:</strong> Calculate moles of methane</p>\n<p>$$\\text{moles of CH}_4 = \\frac{32.0 \\text{ g}}{16.0 \\text{ g/mol}} = 2.0 \\text{ mol}$$</p>\n\n<p><strong>Step 2:</strong> Use stoichiometry from balanced equation</p>\n<p>From the equation: $1$ mol $\\text{CH}_4$ produces $2$ mol $\\text{H}_2\\text{O}$</p>\n<p>$$\\text{moles of H}_2\\text{O} = 2.0 \\text{ mol CH}_4 \\times \\frac{2 \\text{ mol H}_2\\text{O}}{1 \\text{ mol CH}_4} = 4.0 \\text{ mol H}_2\\text{O}$$</p>\n\n<p><strong>Step 3:</strong> Convert to grams</p>\n<p>$$\\text{mass of H}_2\\text{O} = 4.0 \\text{ mol} \\times 18.0 \\text{ g/mol} = 72.0 \\text{ g}$$</p>\n\n<p><strong>Therefore, $72.0$ grams of water are produced.</strong></p>\n</div>\n"
+  }
+}
