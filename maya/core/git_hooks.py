@@ -490,7 +490,7 @@ try:
         check=True
     )
     
-    staged_files = result.stdout.strip().split('\\n') if result.stdout.strip() else []
+    staged_files = result.stdout.strip().split('\n') if result.stdout.strip() else []
     
     if not staged_files:
         sys.exit(0)
@@ -500,17 +500,17 @@ try:
     errors = hook_manager.validator.validate_problem_files(staged_files)
     
     if errors:
-        print("\\n❌ Maya Problem Validation Errors:")
+        print("\n❌ Maya Problem Validation Errors:")
         print("=" * 50)
         
         for error in errors:
-            print(f"\\n📁 File: {{error.file_path}}")
+            print(f"\n📁 File: {{error.file_path}}")
             print(f"🔍 Type: {{error.error_type}}")
             print(f"💬 Message: {{error.message}}")
             if error.line_number:
                 print(f"📍 Line: {{error.line_number}}")
         
-        print("\\n" + "=" * 50)
+        print("\n" + "=" * 50)
         print("Please fix the above errors before committing.")
         print("Use 'git diff --cached' to see staged changes.")
         sys.exit(1)
@@ -537,7 +537,7 @@ except Exception as e:
         """Install commit-msg hook for commit message validation."""
         hook_path = self.hooks_dir / "commit-msg"
         
-        hook_content = '''#!/usr/bin/env python3
+        hook_content = r'''#!/usr/bin/env python3
 """
 Maya commit-msg hook for commit message validation.
 This hook validates commit messages for Maya-specific conventions.
@@ -557,7 +557,7 @@ def validate_commit_message(message: str) -> tuple[bool, str]:
     Returns:
         Tuple of (is_valid, error_message)
     """
-    lines = message.strip().split('\\n')
+    lines = message.strip().split('\n')
     
     if not lines or not lines[0].strip():
         return False, "Commit message cannot be empty"
@@ -577,10 +577,10 @@ def validate_commit_message(message: str) -> tuple[bool, str]:
     
     if not any(re.match(pattern, subject) for pattern in maya_patterns):
         return False, (
-            "Commit message should follow one of these patterns:\\n"
-            "  - feat(scope): add new feature\\n"
-            "  - fix(scope): fix bug\\n"
-            "  - Add/Update/Fix/Remove something\\n"
+            "Commit message should follow one of these patterns:\n"
+            "  - feat(scope): add new feature\n"
+            "  - fix(scope): fix bug\n"
+            "  - Add/Update/Fix/Remove something\n"
             "  - Problem/Template/Hook/Validation changes"
         )
     
@@ -600,11 +600,11 @@ if __name__ == "__main__":
         is_valid, error_msg = validate_commit_message(commit_message)
         
         if not is_valid:
-            print(f"\\n❌ Invalid commit message:")
+            print(f"\n❌ Invalid commit message:")
             print("=" * 50)
             print(error_msg)
             print("=" * 50)
-            print("\\nCurrent message:")
+            print("\nCurrent message:")
             print(f'"{commit_message.strip()}"')
             sys.exit(1)
         

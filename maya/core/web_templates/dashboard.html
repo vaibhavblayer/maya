@@ -1146,30 +1146,106 @@
     font-weight: 600;
 }
 
-/* Responsive adjustments */
+/* Mobile Responsive Design */
 @media (max-width: 768px) {
+    /* Dashboard Container Mobile Adaptations */
+    .dashboard-container {
+        padding: 0.5rem;
+    }
+    
+    /* Header Stats Mobile Layout */
+    .dashboard-header {
+        padding: 1rem;
+    }
+    
+    .dashboard-header .row {
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+    
+    .stat-card {
+        padding: 0.75rem;
+        text-align: left;
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+    }
+    
+    .stat-number {
+        font-size: 1.5rem;
+        min-width: 60px;
+    }
+    
+    .stat-label {
+        font-size: 0.9rem;
+        flex: 1;
+    }
+    
+    /* Search and Filter Mobile Layout */
+    .search-filter-panel {
+        margin-bottom: 1rem;
+    }
+    
+    .search-section {
+        padding: 1rem;
+    }
+    
     .search-section .row {
         flex-direction: column;
         gap: 1rem;
     }
     
+    .search-input-wrapper input {
+        font-size: 16px; /* Prevent zoom on iOS */
+        padding-right: 100px;
+    }
+    
+    .search-input-actions {
+        right: 4px;
+    }
+    
+    .search-input-actions .btn {
+        padding: 0.375rem 0.5rem;
+    }
+    
+    .search-actions {
+        justify-content: stretch;
+    }
+    
+    .search-actions .btn {
+        flex: 1;
+        font-size: 0.875rem;
+    }
+    
+    /* Quick Filters Mobile */
+    .quick-filters-section {
+        padding: 0.75rem 1rem;
+    }
+    
     .quick-filters-section .row {
         flex-direction: column;
-        gap: 0.5rem;
+        gap: 0.75rem;
     }
     
     .filter-controls {
-        justify-content: flex-start;
+        flex-direction: column;
+        gap: 0.5rem;
+        align-items: stretch;
     }
     
     .filter-controls .form-select {
-        min-width: 100px;
-        flex: 1;
+        min-width: auto;
+        width: 100%;
     }
     
+    /* Advanced Filters Mobile */
     .advanced-filters-section .row {
         flex-direction: column;
         gap: 1rem;
+    }
+    
+    .filter-group {
+        margin-bottom: 1rem;
     }
     
     .filter-actions .row {
@@ -1179,8 +1255,455 @@
     
     .saved-filters {
         flex-direction: column;
+        align-items: stretch;
+        gap: 0.5rem;
+    }
+    
+    .saved-filters .form-select {
+        width: 100%;
+    }
+    
+    /* Tab Navigation Mobile */
+    .nav-tabs-custom {
+        overflow-x: auto;
+        overflow-y: hidden;
+        white-space: nowrap;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+    }
+    
+    .nav-tabs-custom::-webkit-scrollbar {
+        display: none;
+    }
+    
+    .nav-tabs-custom .nav-item {
+        flex-shrink: 0;
+    }
+    
+    .nav-tabs-custom .nav-link {
+        padding: 0.75rem 1rem;
+        font-size: 0.875rem;
+        min-width: 120px;
+        text-align: center;
+    }
+    
+    .nav-tabs-custom .nav-link .badge {
+        font-size: 0.7rem;
+        padding: 0.2rem 0.4rem;
+    }
+    
+    /* Dashboard Content Mobile Layout */
+    .dashboard-content {
+        min-height: calc(100vh - 300px);
+    }
+    
+    .dashboard-content .row {
+        flex-direction: column;
+    }
+    
+    /* Collapsible Sidebar for Mobile */
+    .sidebar-mobile-toggle {
+        display: block;
+        position: fixed;
+        top: 50%;
+        left: 0;
+        transform: translateY(-50%);
+        z-index: 1050;
+        background: #007bff;
+        color: white;
+        border: none;
+        border-radius: 0 0.375rem 0.375rem 0;
+        padding: 0.75rem 0.5rem;
+        box-shadow: 2px 0 8px rgba(0,0,0,0.2);
+        transition: all 0.3s ease;
+    }
+    
+    .sidebar-mobile-toggle:hover {
+        background: #0056b3;
+        transform: translateY(-50%) translateX(2px);
+    }
+    
+    .sidebar-mobile-toggle.sidebar-open {
+        left: 280px;
+        transform: translateY(-50%) translateX(-100%);
+    }
+    
+    .sidebar {
+        position: fixed;
+        top: 0;
+        left: -100%;
+        width: 280px;
+        height: 100vh;
+        z-index: 1040;
+        background: white;
+        border-right: 1px solid #dee2e6;
+        transition: left 0.3s ease;
+        overflow-y: auto;
+        box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+    }
+    
+    .sidebar.show {
+        left: 0;
+    }
+    
+    .sidebar-backdrop {
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0,0,0,0.5);
+        z-index: 1030;
+    }
+    
+    .sidebar-backdrop.show {
+        display: block;
+    }
+    
+    .sidebar-header {
+        position: sticky;
+        top: 0;
+        background: white;
+        z-index: 10;
+        border-bottom: 2px solid #e9ecef;
+    }
+    
+    .sidebar-close {
+        display: block;
+        position: absolute;
+        top: 0.5rem;
+        right: 0.5rem;
+        background: none;
+        border: none;
+        font-size: 1.25rem;
+        color: #6c757d;
+        padding: 0.25rem;
+        line-height: 1;
+    }
+    
+    /* Main Content Mobile */
+    .main-content {
+        width: 100%;
+        height: auto;
+        min-height: 400px;
+        margin-left: 0;
+        padding: 1rem;
+    }
+    
+    /* Problem Detail Mobile */
+    .problem-detail-header {
+        padding: 1rem;
+    }
+    
+    .problem-navigation {
+        flex-direction: column;
+        gap: 1rem;
+        align-items: stretch;
+    }
+    
+    .problem-actions {
+        justify-content: stretch;
+        gap: 0.5rem;
+    }
+    
+    .problem-actions .btn-group {
+        flex: 1;
+    }
+    
+    .problem-actions .btn {
+        flex: 1;
+        font-size: 0.875rem;
+    }
+    
+    .problem-content-tabs .nav-tabs {
+        padding: 0 1rem;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+    
+    .problem-content-tabs .nav-link {
+        padding: 0.75rem 1rem;
+        font-size: 0.875rem;
+        white-space: nowrap;
+    }
+    
+    .problem-tab-content {
+        padding: 1rem;
+    }
+    
+    /* Relationship Cards Mobile */
+    .relationship-cards {
+        grid-template-columns: 1fr;
+        gap: 0.75rem;
+    }
+    
+    .relationship-card {
+        margin-bottom: 0.5rem;
+    }
+    
+    /* Metadata Mobile */
+    .metadata-grid {
+        grid-template-columns: 1fr;
+        padding: 1rem;
+        gap: 0.75rem;
+    }
+    
+    .metadata-badges {
+        flex-wrap: wrap;
+        gap: 0.25rem;
+    }
+    
+    .metadata-badges .badge {
+        font-size: 0.75rem;
+        padding: 0.375rem 0.5rem;
+    }
+    
+    /* Problem List Mobile */
+    .problem-item {
+        margin-bottom: 0.5rem;
+    }
+    
+    .problem-item-content {
+        padding: 0.75rem;
+    }
+    
+    .problem-item-header {
+        flex-direction: column;
         align-items: flex-start;
         gap: 0.5rem;
+    }
+    
+    .problem-item-title {
+        font-size: 0.9rem;
+        line-height: 1.2;
+    }
+    
+    .problem-item-meta {
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+    
+    .problem-item-meta .meta-item {
+        margin-right: 0;
+        font-size: 0.75rem;
+    }
+    
+    .problem-item-tags {
+        gap: 0.2rem;
+    }
+    
+    .problem-item-tags .badge {
+        font-size: 0.65rem;
+        padding: 0.2rem 0.4rem;
+    }
+    
+    /* Touch Gestures Support */
+    .problem-item {
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: rgba(0,0,0,0.1);
+    }
+    
+    .nav-link {
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: rgba(0,0,0,0.1);
+    }
+    
+    .btn {
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: rgba(0,0,0,0.1);
+    }
+    
+    /* Swipe Gestures for Navigation */
+    .main-content {
+        touch-action: pan-y;
+    }
+    
+    .sidebar-content {
+        touch-action: pan-y;
+    }
+    
+    /* Mobile Performance Optimizations */
+    .problem-item-hover-overlay {
+        display: none; /* Disable hover effects on mobile */
+    }
+    
+    .search-suggestions {
+        max-height: 250px;
+        font-size: 0.875rem;
+    }
+    
+    .search-suggestion-item {
+        padding: 0.75rem 1rem;
+    }
+    
+    /* Mobile-specific animations */
+    @keyframes mobileSlideIn {
+        from {
+            transform: translateX(-100%);
+            opacity: 0;
+        }
+        to {
+            transform: translateX(0);
+            opacity: 1;
+        }
+    }
+    
+    .sidebar.show {
+        animation: mobileSlideIn 0.3s ease;
+    }
+    
+    /* Mobile Toast Notifications */
+    .toast-notification {
+        left: 1rem;
+        right: 1rem;
+        top: 1rem;
+        min-width: auto;
+        max-width: none;
+    }
+    
+    /* Mobile Filter Stats */
+    .filter-stats-section .row {
+        flex-direction: column;
+        gap: 1rem;
+    }
+    
+    .stat-group {
+        padding: 0.75rem;
+    }
+    
+    /* Mobile Active Filters */
+    .active-filters-section {
+        padding: 0.75rem 1rem;
+    }
+    
+    .active-filter-tag {
+        font-size: 0.7rem;
+        padding: 0.2rem 0.4rem;
+        margin: 0.1rem;
+    }
+}
+
+/* Tablet Responsive (768px - 992px) */
+@media (min-width: 768px) and (max-width: 992px) {
+    .dashboard-content .col-md-4 {
+        flex: 0 0 35%;
+        max-width: 35%;
+    }
+    
+    .dashboard-content .col-md-8 {
+        flex: 0 0 65%;
+        max-width: 65%;
+    }
+    
+    .sidebar {
+        position: relative;
+        width: 100%;
+        height: 400px;
+    }
+    
+    .main-content {
+        height: 400px;
+    }
+    
+    .problem-item-content {
+        padding: 0.875rem;
+    }
+    
+    .relationship-cards {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+/* Large Mobile (576px - 768px) */
+@media (min-width: 576px) and (max-width: 768px) {
+    .dashboard-header .row {
+        flex-direction: row;
+        flex-wrap: wrap;
+    }
+    
+    .stat-card {
+        flex: 1;
+        min-width: 150px;
+        text-align: center;
+    }
+    
+    .search-section .row {
+        flex-direction: row;
+        align-items: center;
+    }
+    
+    .search-actions {
+        justify-content: flex-end;
+    }
+    
+    .search-actions .btn {
+        flex: none;
+    }
+    
+    .quick-filters-section .row {
+        flex-direction: row;
+        align-items: center;
+    }
+    
+    .filter-controls {
+        flex-direction: row;
+        flex-wrap: wrap;
+    }
+    
+    .filter-controls .form-select {
+        flex: 1;
+        min-width: 120px;
+    }
+}
+
+/* Small Mobile (max-width: 576px) */
+@media (max-width: 576px) {
+    .dashboard-container {
+        padding: 0.25rem;
+    }
+    
+    .dashboard-header {
+        padding: 0.75rem;
+    }
+    
+    .stat-number {
+        font-size: 1.25rem;
+    }
+    
+    .nav-tabs-custom .nav-link {
+        padding: 0.5rem 0.75rem;
+        font-size: 0.8rem;
+        min-width: 100px;
+    }
+    
+    .problem-item-content {
+        padding: 0.5rem;
+    }
+    
+    .problem-item-title {
+        font-size: 0.85rem;
+    }
+    
+    .problem-item-meta .meta-item {
+        font-size: 0.7rem;
+    }
+    
+    .problem-detail-header {
+        padding: 0.75rem;
+    }
+    
+    .problem-title {
+        font-size: 1.25rem;
+    }
+    
+    .problem-tab-content {
+        padding: 0.75rem;
+    }
+    
+    .metadata-grid {
+        padding: 0.75rem;
     }
 }
 
@@ -1999,6 +2522,132 @@
         font-size: 1.5rem;
     }
 }
+
+/* Mobile Accessibility Improvements */
+@media (max-width: 768px) {
+    /* Larger touch targets for better accessibility */
+    .btn {
+        min-height: 44px;
+        min-width: 44px;
+    }
+    
+    .form-control {
+        min-height: 44px;
+        font-size: 16px; /* Prevent zoom on iOS */
+    }
+    
+    .form-select {
+        min-height: 44px;
+        font-size: 16px;
+    }
+    
+    .nav-link {
+        min-height: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    
+    .problem-item {
+        min-height: 60px;
+    }
+    
+    /* High contrast mode support */
+    @media (prefers-contrast: high) {
+        .sidebar {
+            border-right: 2px solid #000;
+        }
+        
+        .problem-item.active {
+            border-left: 4px solid #000;
+        }
+        
+        .nav-tabs-custom .nav-link.active {
+            border-bottom-color: #000;
+        }
+    }
+    
+    /* Reduced motion support */
+    @media (prefers-reduced-motion: reduce) {
+        .sidebar.show {
+            animation: none;
+            transition: none;
+        }
+        
+        .problem-item {
+            transition: none;
+        }
+        
+        .nav-link {
+            transition: none;
+        }
+        
+        .toast-notification {
+            animation: none;
+        }
+    }
+    
+    /* Dark mode support */
+    @media (prefers-color-scheme: dark) {
+        .sidebar {
+            background: #2d3748 !important;
+            color: #e2e8f0;
+        }
+        
+        .sidebar-header {
+            background: #1a202c !important;
+            border-bottom-color: #4a5568 !important;
+        }
+        
+        .problem-item {
+            background: #2d3748;
+            color: #e2e8f0;
+            border-bottom-color: #4a5568;
+        }
+        
+        .problem-item.active {
+            background: #3182ce;
+        }
+        
+        .sidebar-backdrop {
+            background: rgba(0,0,0,0.8);
+        }
+    }
+}
+
+/* Mobile Performance Optimizations */
+@media (max-width: 768px) {
+    /* Use transform3d for hardware acceleration */
+    .sidebar {
+        transform: translate3d(-100%, 0, 0);
+        will-change: transform;
+    }
+    
+    .sidebar.show {
+        transform: translate3d(0, 0, 0);
+    }
+    
+    /* Optimize scrolling */
+    .sidebar-content {
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior: contain;
+    }
+    
+    .main-content {
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior: contain;
+    }
+    
+    /* Reduce repaints */
+    .problem-item {
+        contain: layout style paint;
+    }
+    
+    /* Optimize images and icons */
+    .fas, .far {
+        font-display: swap;
+    }
+}
 </style>
 
 <script>
@@ -2022,14 +2671,30 @@ class ProblemDashboard {
         this.searchHistory = this.loadSearchHistory(); // Search history storage
         this.recentSearches = []; // Recent searches for quick access
         this.searchHighlighting = true; // Enable search result highlighting
+        
+        // Mobile-specific properties
+        this.isMobile = window.innerWidth <= 768;
+        this.sidebarOpen = false;
+        this.touchStartX = 0;
+        this.touchStartY = 0;
+        this.touchEndX = 0;
+        this.touchEndY = 0;
+        this.swipeThreshold = 50;
+        
         this.init();
     }
 
     async init() {
         await this.loadProblems();
         this.setupEventListeners();
+        this.setupMobileFeatures();
         this.createSubjectTabs();
         this.renderProblemList();
+        
+        // Handle window resize for responsive behavior
+        window.addEventListener('resize', () => {
+            this.handleResize();
+        });
     }
 
     async loadProblems() {
@@ -2981,7 +3646,11 @@ class ProblemDashboard {
         problemItem.addEventListener('click', (e) => {
             // Don't trigger if clicking on action buttons
             if (!e.target.closest('.problem-preview-btn') && !e.target.closest('.hover-actions')) {
-                this.selectProblem(problem, problemItem);
+                if (this.isMobile) {
+                    this.selectProblemMobile(problem, problemItem);
+                } else {
+                    this.selectProblem(problem, problemItem);
+                }
             }
         });
 
@@ -3879,7 +4548,12 @@ class ProblemDashboard {
     }
 
     showToast(message, type = 'info') {
-        // Simple toast notification
+        if (this.isMobile) {
+            this.showMobileToast(message, type);
+            return;
+        }
+        
+        // Desktop toast notification
         const toast = document.createElement('div');
         toast.className = `alert alert-${type} toast-notification`;
         toast.style.cssText = `
@@ -5033,6 +5707,344 @@ class ProblemDashboard {
                 }, 200);
             }
         });
+    }
+
+    // Mobile-specific functionality
+    setupMobileFeatures() {
+        if (!this.isMobile) return;
+        
+        this.createMobileSidebar();
+        this.setupTouchGestures();
+        this.optimizeMobilePerformance();
+    }
+
+    createMobileSidebar() {
+        // Create mobile sidebar toggle button
+        const toggleButton = document.createElement('button');
+        toggleButton.className = 'sidebar-mobile-toggle';
+        toggleButton.innerHTML = '<i class="fas fa-bars"></i>';
+        toggleButton.setAttribute('aria-label', 'Toggle sidebar');
+        document.body.appendChild(toggleButton);
+
+        // Create backdrop
+        const backdrop = document.createElement('div');
+        backdrop.className = 'sidebar-backdrop';
+        document.body.appendChild(backdrop);
+
+        // Add close button to sidebar headers
+        document.querySelectorAll('.sidebar-header').forEach(header => {
+            const closeButton = document.createElement('button');
+            closeButton.className = 'sidebar-close';
+            closeButton.innerHTML = '<i class="fas fa-times"></i>';
+            closeButton.setAttribute('aria-label', 'Close sidebar');
+            header.style.position = 'relative';
+            header.appendChild(closeButton);
+
+            closeButton.addEventListener('click', () => {
+                this.closeMobileSidebar();
+            });
+        });
+
+        // Event listeners
+        toggleButton.addEventListener('click', () => {
+            this.toggleMobileSidebar();
+        });
+
+        backdrop.addEventListener('click', () => {
+            this.closeMobileSidebar();
+        });
+
+        // Handle escape key
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && this.sidebarOpen) {
+                this.closeMobileSidebar();
+            }
+        });
+    }
+
+    toggleMobileSidebar() {
+        if (this.sidebarOpen) {
+            this.closeMobileSidebar();
+        } else {
+            this.openMobileSidebar();
+        }
+    }
+
+    openMobileSidebar() {
+        const sidebar = document.querySelector('.sidebar');
+        const backdrop = document.querySelector('.sidebar-backdrop');
+        const toggleButton = document.querySelector('.sidebar-mobile-toggle');
+
+        if (sidebar && backdrop && toggleButton) {
+            sidebar.classList.add('show');
+            backdrop.classList.add('show');
+            toggleButton.classList.add('sidebar-open');
+            toggleButton.innerHTML = '<i class="fas fa-times"></i>';
+            
+            this.sidebarOpen = true;
+            
+            // Prevent body scroll
+            document.body.style.overflow = 'hidden';
+            
+            // Focus management for accessibility
+            const firstFocusable = sidebar.querySelector('button, input, select, textarea, [tabindex]:not([tabindex="-1"])');
+            if (firstFocusable) {
+                firstFocusable.focus();
+            }
+        }
+    }
+
+    closeMobileSidebar() {
+        const sidebar = document.querySelector('.sidebar');
+        const backdrop = document.querySelector('.sidebar-backdrop');
+        const toggleButton = document.querySelector('.sidebar-mobile-toggle');
+
+        if (sidebar && backdrop && toggleButton) {
+            sidebar.classList.remove('show');
+            backdrop.classList.remove('show');
+            toggleButton.classList.remove('sidebar-open');
+            toggleButton.innerHTML = '<i class="fas fa-bars"></i>';
+            
+            this.sidebarOpen = false;
+            
+            // Restore body scroll
+            document.body.style.overflow = '';
+            
+            // Return focus to toggle button
+            toggleButton.focus();
+        }
+    }
+
+    setupTouchGestures() {
+        const mainContent = document.querySelector('.main-content');
+        const sidebar = document.querySelector('.sidebar');
+
+        if (!mainContent) return;
+
+        // Swipe to open/close sidebar
+        mainContent.addEventListener('touchstart', (e) => {
+            this.touchStartX = e.touches[0].clientX;
+            this.touchStartY = e.touches[0].clientY;
+        }, { passive: true });
+
+        mainContent.addEventListener('touchend', (e) => {
+            this.touchEndX = e.changedTouches[0].clientX;
+            this.touchEndY = e.changedTouches[0].clientY;
+            this.handleSwipeGesture();
+        }, { passive: true });
+
+        // Swipe gestures for problem navigation
+        if (sidebar) {
+            sidebar.addEventListener('touchstart', (e) => {
+                this.touchStartX = e.touches[0].clientX;
+                this.touchStartY = e.touches[0].clientY;
+            }, { passive: true });
+
+            sidebar.addEventListener('touchend', (e) => {
+                this.touchEndX = e.changedTouches[0].clientX;
+                this.touchEndY = e.changedTouches[0].clientY;
+                this.handleSidebarSwipe();
+            }, { passive: true });
+        }
+
+        // Problem detail swipe navigation
+        const problemDetail = document.querySelector('.problem-detail');
+        if (problemDetail) {
+            problemDetail.addEventListener('touchstart', (e) => {
+                this.touchStartX = e.touches[0].clientX;
+                this.touchStartY = e.touches[0].clientY;
+            }, { passive: true });
+
+            problemDetail.addEventListener('touchend', (e) => {
+                this.touchEndX = e.changedTouches[0].clientX;
+                this.touchEndY = e.changedTouches[0].clientY;
+                this.handleProblemSwipe();
+            }, { passive: true });
+        }
+    }
+
+    handleSwipeGesture() {
+        const deltaX = this.touchEndX - this.touchStartX;
+        const deltaY = this.touchEndY - this.touchStartY;
+        
+        // Only handle horizontal swipes that are longer than vertical
+        if (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaX) > this.swipeThreshold) {
+            if (deltaX > 0 && this.touchStartX < 50) {
+                // Swipe right from left edge - open sidebar
+                this.openMobileSidebar();
+            } else if (deltaX < 0 && this.sidebarOpen) {
+                // Swipe left when sidebar is open - close sidebar
+                this.closeMobileSidebar();
+            }
+        }
+    }
+
+    handleSidebarSwipe() {
+        const deltaX = this.touchEndX - this.touchStartX;
+        const deltaY = this.touchEndY - this.touchStartY;
+        
+        // Swipe left to close sidebar
+        if (Math.abs(deltaX) > Math.abs(deltaY) && deltaX < -this.swipeThreshold) {
+            this.closeMobileSidebar();
+        }
+    }
+
+    handleProblemSwipe() {
+        if (!this.currentProblem) return;
+        
+        const deltaX = this.touchEndX - this.touchStartX;
+        const deltaY = this.touchEndY - this.touchStartY;
+        
+        // Only handle horizontal swipes
+        if (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaX) > this.swipeThreshold) {
+            if (deltaX > 0) {
+                // Swipe right - previous problem
+                this.navigateProblem(-1);
+            } else {
+                // Swipe left - next problem
+                this.navigateProblem(1);
+            }
+        }
+    }
+
+    optimizeMobilePerformance() {
+        // Reduce animations on mobile for better performance
+        if (this.isMobile) {
+            // Disable hover effects
+            const style = document.createElement('style');
+            style.textContent = `
+                @media (max-width: 768px) {
+                    .problem-item:hover {
+                        transform: none !important;
+                        box-shadow: none !important;
+                    }
+                    
+                    .relationship-card:hover {
+                        transform: none !important;
+                        box-shadow: none !important;
+                    }
+                    
+                    .nav-link:hover {
+                        transform: none !important;
+                    }
+                }
+            `;
+            document.head.appendChild(style);
+
+            // Use passive event listeners for better scroll performance
+            document.addEventListener('touchstart', () => {}, { passive: true });
+            document.addEventListener('touchmove', () => {}, { passive: true });
+        }
+    }
+
+    handleResize() {
+        const wasMobile = this.isMobile;
+        this.isMobile = window.innerWidth <= 768;
+        
+        // If switching from mobile to desktop, clean up mobile features
+        if (wasMobile && !this.isMobile) {
+            this.cleanupMobileFeatures();
+        }
+        // If switching from desktop to mobile, setup mobile features
+        else if (!wasMobile && this.isMobile) {
+            this.setupMobileFeatures();
+        }
+        
+        // Always close sidebar when resizing to desktop
+        if (!this.isMobile && this.sidebarOpen) {
+            this.closeMobileSidebar();
+        }
+    }
+
+    cleanupMobileFeatures() {
+        // Remove mobile-specific elements
+        const toggleButton = document.querySelector('.sidebar-mobile-toggle');
+        const backdrop = document.querySelector('.sidebar-backdrop');
+        
+        if (toggleButton) toggleButton.remove();
+        if (backdrop) backdrop.remove();
+        
+        // Remove mobile classes
+        document.querySelectorAll('.sidebar').forEach(sidebar => {
+            sidebar.classList.remove('show');
+        });
+        
+        // Remove close buttons
+        document.querySelectorAll('.sidebar-close').forEach(btn => {
+            btn.remove();
+        });
+        
+        // Restore body scroll
+        document.body.style.overflow = '';
+        
+        this.sidebarOpen = false;
+    }
+
+    // Enhanced mobile-friendly problem selection
+    selectProblemMobile(problem, element) {
+        // On mobile, close sidebar after selection
+        if (this.isMobile && this.sidebarOpen) {
+            this.selectProblem(problem, element);
+            setTimeout(() => {
+                this.closeMobileSidebar();
+            }, 300); // Small delay for better UX
+        } else {
+            this.selectProblem(problem, element);
+        }
+    }
+
+    // Mobile-optimized toast notifications
+    showMobileToast(message, type = 'info') {
+        if (this.isMobile) {
+            // Use a more mobile-friendly toast position and styling
+            const toast = document.createElement('div');
+            toast.className = `alert alert-${type} toast-notification mobile-toast`;
+            toast.style.cssText = `
+                position: fixed;
+                bottom: 20px;
+                left: 1rem;
+                right: 1rem;
+                z-index: 9999;
+                animation: slideUp 0.3s ease;
+                border-radius: 0.5rem;
+                box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            `;
+            toast.innerHTML = `
+                <div class="d-flex align-items-center">
+                    <i class="fas fa-${type === 'success' ? 'check' : type === 'error' ? 'times' : 'info'}-circle me-2"></i>
+                    <span class="flex-grow-1">${message}</span>
+                    <button type="button" class="btn-close ms-2" onclick="this.parentElement.parentElement.remove()"></button>
+                </div>
+            `;
+            
+            // Add slide up animation
+            const slideUpStyle = document.createElement('style');
+            slideUpStyle.textContent = `
+                @keyframes slideUp {
+                    from {
+                        transform: translateY(100%);
+                        opacity: 0;
+                    }
+                    to {
+                        transform: translateY(0);
+                        opacity: 1;
+                    }
+                }
+            `;
+            document.head.appendChild(slideUpStyle);
+            
+            document.body.appendChild(toast);
+            
+            // Auto remove after 4 seconds (longer on mobile)
+            setTimeout(() => {
+                if (toast.parentElement) {
+                    toast.style.animation = 'slideUp 0.3s ease reverse';
+                    setTimeout(() => toast.remove(), 300);
+                }
+            }, 4000);
+        } else {
+            this.showToast(message, type);
+        }
     }
 }
 

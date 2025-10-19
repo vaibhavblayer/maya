@@ -15,7 +15,7 @@ from maya.ai_tools.openai_client import (
 )
 from maya.ai_tools.prompts import load_prompt
 from maya.core import repository, schemas
-from maya.core.db import session_scope
+# Removed SQLite dependency - using Git-based storage
 
 
 class DerivedProblemError(Exception):
@@ -168,10 +168,9 @@ class DerivedGenerator:
         prompt_version: Optional[str] = None,
         review_notes: Optional[str] = None,
     ) -> GenerationResult:
-        with session_scope() as session:
-            repo = repository.ProblemRepository(session)
-            problem = repo.get_problem(problem_id)
-            version = repo.next_derived_version(problem_id, derived_type)
+        repo = repository.ProblemRepository()
+        problem = repo.get_problem(problem_id)
+        version = repo.next_derived_version(problem_id, derived_type)
 
         system_prompt = _build_system_prompt(problem, derived_type)
         user_prompt = _prompt_for(problem, derived_type)
@@ -198,17 +197,16 @@ class DerivedGenerator:
         payload = _response_to_payload(derived_type, raw_text)
         usage = extract_usage(response)
 
-        with session_scope() as session:
-            repo = repository.ProblemRepository(session)
-            derived_record = schemas.DerivedProblemRecord(
-                derived_type=derived_type,
-                status=status,
-                version=version,
-                prompt_version=prompt_version,
-                payload=schemas.DerivedProblemPayload.model_validate(payload),
-                review_notes=review_notes,
-            )
-            repo.add_derived_problem(problem_id, derived_record)
+        repo = repository.ProblemRepository()
+        derived_record = schemas.DerivedProblemRecord(
+            derived_type=derived_type,
+            status=status,
+            version=version,
+            prompt_version=prompt_version,
+            payload=schemas.DerivedProblemPayload.model_validate(payload),
+            review_notes=review_notes,
+        )
+        repo.add_derived_problem(problem_id, derived_record)
 
         return GenerationResult(
             problem_id=problem_id,

@@ -1,7 +1,7 @@
 """Database management commands."""
 
 import click
-from maya.core.db import configure_engine, get_database_path, init_db as _init_db, reset_engine
+# Database commands are deprecated in Git-based storage
 
 
 def _ensure_engine(reset_flag: bool) -> None:
@@ -15,14 +15,14 @@ def _ensure_engine(reset_flag: bool) -> None:
 @click.group()
 @click.help_option("-h", "--help")
 def database() -> None:
-    """Database management commands.
+    """Database management commands (DEPRECATED).
     
-    Manage Maya's SQLite database schema and connections.
+    These commands are deprecated in favor of Git-based storage.
+    Use 'maya local init' to initialize a Git-based Maya repository.
     
     Examples:
-        maya database init                    # Initialize schema
-        maya database status                  # Check DB health
-        maya database init --reset-engine    # Force reset
+        maya local init                       # Initialize Git repository
+        maya local status                     # Check repository status
     """
 
 

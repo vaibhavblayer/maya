@@ -7,7 +7,7 @@ from typing import Optional
 from rich.console import Console
 from rich.progress import Progress, SpinnerColumn, TextColumn, BarColumn, TaskProgressColumn
 
-from maya.core.db import configure_engine, init_db as _init_db
+# Removed SQLite dependency - using Git-based storage
 from .commands.status import get_status_tracker, StatusTracker
 
 

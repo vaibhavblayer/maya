@@ -694,13 +694,9 @@ class GitDirectoryValidator:
                 if problem_dir.is_dir():
                     # Extract parent ID from derived problem name
                     problem_name = problem_dir.name
-                    if "_" in problem_name:
-                        # Find the parent ID (everything before the last underscore + type)
-                        parts = problem_name.split("_")
-                        if len(parts) >= 3:  # e.g., phy_001_mcq_single
-                            parent_id = "_".join(parts[:-2])  # phy_001
-                            if parent_id not in canonical_ids:
-                                orphaned.append(str(problem_dir))
+                    parent_id = GitDirectoryUtils.extract_parent_id_from_derived(problem_name)
+                    if parent_id and parent_id not in canonical_ids:
+                        orphaned.append(str(problem_dir))
         
         # Check variant problems
         variants_dir = self.repo_root / GitDirectoryManager.VARIANTS_DIR
@@ -798,7 +794,7 @@ class GitDirectoryUtils:
         Extract parent problem ID from derived problem directory name.
         
         Args:
-            derived_name: Derived problem directory name (e.g., "phy_001_mcq_single")
+            derived_name: Derived problem directory name (e.g., "phy_001_mcq_single", "phy_001_subjective")
             
         Returns:
             Parent problem ID or None if invalid format
@@ -810,8 +806,23 @@ class GitDirectoryUtils:
         if len(parts) < 3:
             return None
         
-        # Parent ID is everything except the last two parts (type and subtype)
-        return "_".join(parts[:-2])
+        # Import here to avoid circular imports
+        from .schemas import ProblemFormType
+        
+        # Try to match against known derived types to find the correct split point
+        for form_type in ProblemFormType:
+            type_parts = form_type.value.split("_")
+            if len(parts) >= len(type_parts) + 2:  # At least subject_number_type
+                # Check if the end matches this form type
+                if "_".join(parts[-len(type_parts):]) == form_type.value:
+                    # Parent ID is everything except the matched type parts
+                    return "_".join(parts[:-len(type_parts)])
+        
+        # Fallback: assume single-word derived type (like "subjective")
+        if len(parts) >= 3:
+            return "_".join(parts[:-1])
+        
+        return None
     
     @staticmethod
     def extract_parent_id_from_variant(variant_name: str) -> Optional[str]:

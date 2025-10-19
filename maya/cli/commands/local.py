@@ -271,7 +271,12 @@ maya local sync
             click.echo(f"🌐 Remote configured: {remote_url}")
         
         click.echo("\n🚀 Ready to start managing problems with Git!")
-        click.echo("   Run 'maya local status' to see current state")
+        click.echo()
+        click.echo("💡 Quick start commands:")
+        click.echo("   maya quick status           # See what to do next")
+        click.echo("   maya quick add-problem -i   # Create your first problem")
+        click.echo("   maya local ingest           # Import existing files")
+        click.echo("   maya quick help             # See all quick commands")
         
     except GitError as e:
         click.echo(f"❌ Git initialization failed: {e}")
@@ -1322,7 +1327,7 @@ def _show_git_status(git_repo: GitRepository) -> None:
 
 
 def _show_maya_status(current_dir: Path, is_git_repo: bool) -> None:
-    """Show Maya problem status with Git-first approach."""
+    """Show Maya problem status with Git-first approach and developer guidance."""
     click.echo("📊 Maya Problem Status")
     click.echo("=" * 50)
     

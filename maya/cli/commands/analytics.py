@@ -10,7 +10,7 @@ from rich.table import Table
 from rich.panel import Panel
 from rich.columns import Columns
 
-from maya.core.db import session_scope
+# Removed SQLite dependency - using Git-based storage
 from maya.core import repository, schemas, models
 
 console = Console()
@@ -39,11 +39,11 @@ def analytics() -> None:
 def overview(output_json: bool) -> None:
     """Show general database overview and statistics."""
 
-    with session_scope() as session:
-        repo = repository.ProblemRepository(session)
+    repo = repository.ProblemRepository()
 
-        # Get basic counts
-        total_problems = repo.count_problems()
+    # Get basic counts using Git-based statistics
+    stats = repo.get_repository_statistics()
+    total_problems = stats["total_problems"]
 
         # Count by subject
         subject_counts = {}
@@ -142,10 +142,9 @@ def overview(output_json: bool) -> None:
 def subjects(detailed: bool, output_json: bool) -> None:
     """Show statistics by subject."""
 
-    with session_scope() as session:
-        repo = repository.ProblemRepository(session)
-
-        subject_stats = {}
+    repo = repository.ProblemRepository()
+    stats = repo.get_repository_statistics()
+    subject_stats = {}
 
         for subject in schemas.Subject:
             problems = repo.list_problems(subject=subject, raw=True)
@@ -235,12 +234,11 @@ def subjects(detailed: bool, output_json: bool) -> None:
 def topics(subject: Optional[str], min_count: int, limit: int, output_json: bool) -> None:
     """Show statistics by topic."""
 
-    with session_scope() as session:
-        repo = repository.ProblemRepository(session)
+    repo = repository.ProblemRepository()
 
-        # Get problems with optional subject filter
-        subject_enum = schemas.Subject(subject) if subject else None
-        problems = repo.list_problems(subject=subject_enum, raw=True)
+    # Get problems with optional subject filter
+    subject_enum = schemas.Subject(subject) if subject else None
+    problems = repo.list_problems(subject=subject_enum, raw=True)
 
         # Count topics
         topic_counts = defaultdict(int)
@@ -319,10 +317,9 @@ def topics(subject: Optional[str], min_count: int, limit: int, output_json: bool
 def difficulty(subject: Optional[str], output_json: bool) -> None:
     """Show difficulty distribution analysis."""
 
-    with session_scope() as session:
-        repo = repository.ProblemRepository(session)
+    repo = repository.ProblemRepository()
 
-        subject_enum = schemas.Subject(subject) if subject else None
+    subject_enum = schemas.Subject(subject) if subject else None
 
         # Get difficulty distribution
         difficulty_stats = {}
@@ -414,22 +411,17 @@ def difficulty(subject: Optional[str], output_json: bool) -> None:
 def variants(subject: Optional[str], show_orphans: bool, output_json: bool) -> None:
     """Show variant relationship analysis."""
 
-    with session_scope() as session:
-        repo = repository.ProblemRepository(session)
+    repo = repository.ProblemRepository()
+    stats = repo.get_repository_statistics()
 
-        # Get all variants
-        variant_query = session.query(models.ProblemVariant)
-        if subject:
-            variant_query = variant_query.join(
-                models.Problem, models.ProblemVariant.parent_problem_id == models.Problem.id
-            ).filter(models.Problem.subject == subject)
+    # Get all problems to analyze relationships
+    subject_enum = schemas.Subject(subject) if subject else None
+    problems = repo.list_problems(subject=subject_enum, raw=True)
 
-        variants = variant_query.all()
-
-        # Analyze variant relationships
-        parent_counts = defaultdict(int)
-        child_counts = defaultdict(int)
-        relation_types = defaultdict(int)
+    # Analyze variant relationships using Git-based data
+    parent_counts = defaultdict(int)
+    child_counts = defaultdict(int)
+    relation_types = defaultdict(int)
 
         for variant in variants:
             parent_counts[variant.parent_problem_id] += 1

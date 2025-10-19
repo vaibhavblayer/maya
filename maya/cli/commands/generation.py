@@ -6,7 +6,7 @@ import click
 from rich.console import Console
 from rich.progress import Progress, SpinnerColumn, TextColumn
 
-from maya.core.db import configure_engine, init_db as _init_db, session_scope
+# Removed SQLite dependency - using Git-based storage
 from maya.core import repository, schemas
 from maya.ai_tools import DerivedGenerator
 from maya.ai_tools.derived import DerivedProblemError
@@ -201,23 +201,21 @@ def generate_derived(
 
     payload = schemas.DerivedProblemPayload.model_validate(payload_data)
 
-    with session_scope() as session:
-        repo = repository.ProblemRepository(session)
-        if version is None:
-            version = repo.next_derived_version(problem_id, derived_type)
-        derived_record = schemas.DerivedProblemRecord(
-            derived_type=derived_type,
-            status=status_enum,
-            version=version,
-            prompt_version=prompt_version,
-            payload=payload,
-            pdf_path=pdf_path,
-            pdf_hash=pdf_hash,
-            thumbnail_path=thumbnail_path,
-            review_notes=review_notes,
-        )
-        repo.add_derived_problem(problem_id, derived_record)
-        session.commit()
+    repo = repository.ProblemRepository()
+    if version is None:
+        version = repo.next_derived_version(problem_id, derived_type)
+    derived_record = schemas.DerivedProblemRecord(
+        derived_type=derived_type,
+        status=status_enum,
+        version=version,
+        prompt_version=prompt_version,
+        payload=payload,
+        pdf_path=pdf_path,
+        pdf_hash=pdf_hash,
+        thumbnail_path=thumbnail_path,
+        review_notes=review_notes,
+    )
+    repo.add_derived_problem(problem_id, derived_record)
 
     if chat_mode:
         console.print(f"✅ [green]Derived problem recorded: {problem_id} → {derived_type.value} v{version}[/green]")

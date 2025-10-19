@@ -11,7 +11,7 @@ import click
 from openai import OpenAIError
 
 from maya.core import repository, schemas
-from maya.core.db import session_scope
+# Removed SQLite dependency - using Git-based storage
 from maya.cli.display import display_problems
 from maya.cli.tool_utils import (
     execute_privileged_command,
@@ -188,19 +188,17 @@ def register_chat_command(cli):
                 command_payload = pending_privileged["payload"]
                 command_name = pending_privileged["command"]
                 if decision in {"yes", "y"}:
-                    with session_scope() as session:
-                        repo = repository.ProblemRepository(session)
-                        record = repo.create_privileged_command(
-                            schemas.PrivilegedCommandRecord(
-                                command_name=command_name,
-                                payload=command_payload,
-                                requested_by="chat",
-                            )
+                    repo = repository.ProblemRepository()
+                    record = repo.create_privileged_command(
+                        schemas.PrivilegedCommandRecord(
+                            command_name=command_name,
+                            payload=command_payload,
+                            requested_by="chat",
                         )
-                        session.commit()
+                    )
                     _log_chat_event(
                         "privileged_queued",
-                        {"command": command_name, "payload": command_payload, "id": record.id},
+                        {"command": command_name, "payload": command_payload, "id": record["id"]},
                     )
                     command_line = None
                     if command_name == "ingest":
@@ -209,18 +207,14 @@ def register_chat_command(cli):
                         click.secho(click.style("<", fg="bright_cyan") + f" Command: {command_line}", fg="cyan")
                     try:
                         output = execute_privileged_command(cli, record)
-                        with session_scope() as session:
-                            repo = repository.ProblemRepository(session)
-                            repo.mark_privileged_executed(record.id, result=output[:1000])
-                            session.commit()
+                        repo = repository.ProblemRepository()
+                        repo.mark_privileged_executed(record["id"], result=output[:1000])
                         if output:
                             click.echo(output)
                         click.secho(click.style("<", fg="bright_cyan") + " Privileged action completed.", fg="cyan")
                     except click.ClickException as exc:
-                        with session_scope() as session:
-                            repo = repository.ProblemRepository(session)
-                            repo.mark_privileged_executed(record.id, error=str(exc))
-                            session.commit()
+                        repo = repository.ProblemRepository()
+                        repo.mark_privileged_executed(record["id"], error=str(exc))
                         if command_line:
                             click.secho(click.style("<", fg="bright_red") + f" Command failed: {command_line}", fg="red")
                         click.secho(click.style("<", fg="bright_red") + f" Failed: {exc}", fg="red")

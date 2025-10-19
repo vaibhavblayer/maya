@@ -160,7 +160,7 @@ class StaticSiteGenerator:
             return
         
         api_dir = self.output_path / "api"
-        api_dir.mkdir(exist_ok=True)
+        api_dir.mkdir(parents=True, exist_ok=True)
         
         problems = self.problem_repo.list_problems()
         

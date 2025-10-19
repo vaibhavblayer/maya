@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Any, Union
 from enum import Enum
 
-from maya.core.db import session_scope
+# Removed SQLite dependency - using Git-based storage
 from maya.core import repository, schemas, models
 
 

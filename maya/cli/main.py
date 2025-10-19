@@ -72,6 +72,26 @@ def setup_cli() -> click.Group:
     # Register performance commands
     cli.add_command(performance)
     
+    # Register quick commands for intuitive Git workflows
+    from .commands.quick import quick
+    cli.add_command(quick)
+    
+    # Register onboarding commands for new users
+    from .commands.onboarding import onboard
+    cli.add_command(onboard)
+    
+    # Register LaTeX editing commands
+    from .commands.latex_editor import register_latex_commands
+    register_latex_commands(cli)
+    
+    # Register LaTeX LSP commands
+    from .commands.latex_lsp import register_lsp_commands
+    register_lsp_commands(cli)
+    
+    # Register collaboration commands
+    from .commands.collaboration import register_collaboration_commands
+    register_collaboration_commands(cli)
+    
     # Register existing command modules
     register_tool_command(cli)
     register_privilege_commands(cli, cli)

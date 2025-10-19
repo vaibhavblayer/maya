@@ -1,0 +1,160 @@
+{
+  "name": "Maya LaTeX Support",
+  "description": "VS Code configuration for editing Maya LaTeX files",
+  "settings": {
+    "files.associations": {
+      "*.tex": "latex"
+    },
+    "latex-workshop.latex.tools": [
+      {
+        "name": "maya-validate",
+        "command": "maya",
+        "args": [
+          "latex",
+          "validate",
+          "%DIR%"
+        ]
+      },
+      {
+        "name": "maya-compile",
+        "command": "maya",
+        "args": [
+          "latex",
+          "compile",
+          "%DIR%",
+          "--open"
+        ]
+      }
+    ],
+    "latex-workshop.latex.recipes": [
+      {
+        "name": "Maya Validate",
+        "tools": ["maya-validate"]
+      },
+      {
+        "name": "Maya Compile",
+        "tools": ["maya-compile"]
+      }
+    ]
+  },
+  "keybindings": [
+    {
+      "key": "ctrl+shift+v",
+      "command": "workbench.action.terminal.sendSequence",
+      "args": {
+        "text": "maya latex validate ${fileDirname}\n"
+      },
+      "when": "editorTextFocus && editorLangId == latex"
+    },
+    {
+      "key": "ctrl+shift+c",
+      "command": "workbench.action.terminal.sendSequence",
+      "args": {
+        "text": "maya latex compile ${fileDirname} --open\n"
+      },
+      "when": "editorTextFocus && editorLangId == latex"
+    },
+    {
+      "key": "ctrl+shift+f",
+      "command": "workbench.action.terminal.sendSequence",
+      "args": {
+        "text": "maya latex format ${fileDirname}\n"
+      },
+      "when": "editorTextFocus && editorLangId == latex"
+    }
+  ],
+  "snippets": {
+    "maya-mcq": {
+      "prefix": "mcq",
+      "body": [
+        "\\begin{tasks}(2)",
+        "\\task Option A",
+        "\\task Option B \\ans",
+        "\\task Option C",
+        "\\task Option D",
+        "\\end{tasks}"
+      ],
+      "description": "Maya MCQ template"
+    },
+    "maya-solution": {
+      "prefix": "solution",
+      "body": [
+        "\\begin{solution}",
+        "$0",
+        "\\end{solution}"
+      ],
+      "description": "Maya solution environment"
+    },
+    "maya-integer": {
+      "prefix": "integer",
+      "body": [
+        "Problem statement here. \\underline{\\hspace{3cm}} ${1:units}.",
+        "",
+        "\\textbf{Answer:} ${2:value} ${1:units}",
+        "",
+        "\\begin{solution}",
+        "$0",
+        "\\end{solution}"
+      ],
+      "description": "Maya integer problem template"
+    },
+    "maya-tikz": {
+      "prefix": "tikz",
+      "body": [
+        "\\begin{center}",
+        "\\begin{tikzpicture}",
+        "\\draw[->] (0,0) -- (3,0) node[right] {$x$};",
+        "\\draw[->] (0,0) -- (0,2) node[above] {$y$};",
+        "$0",
+        "\\end{tikzpicture}",
+        "\\end{center}"
+      ],
+      "description": "Maya TikZ diagram template"
+    }
+  },
+  "tasks": [
+    {
+      "label": "Maya: Validate LaTeX",
+      "type": "shell",
+      "command": "maya",
+      "args": ["latex", "validate", "${fileDirname}"],
+      "group": "build",
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "shared"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Maya: Compile LaTeX",
+      "type": "shell",
+      "command": "maya",
+      "args": ["latex", "compile", "${fileDirname}", "--open"],
+      "group": "build",
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "shared"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Maya: Watch LaTeX",
+      "type": "shell",
+      "command": "maya",
+      "args": ["latex", "validate", "${fileDirname}", "--watch"],
+      "group": "build",
+      "isBackground": true,
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "dedicated"
+      },
+      "problemMatcher": []
+    }
+  ]
+}

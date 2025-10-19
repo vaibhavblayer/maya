@@ -16,7 +16,7 @@ from maya.ai_tools import DerivedGenerator
 from maya.ai_tools.transcribe import ImageTranscriber
 from maya.core import models, repository, schemas
 from maya.core.config import get_llm_config
-from maya.core.db import session_scope
+# Removed SQLite dependency - using Git-based storage
 from maya.llm.classify import classify_image
 
 
@@ -500,11 +500,9 @@ Requirements:
             version=1,
         )
         
-        # Save to database
-        with session_scope() as session:
-            repo = repository.ProblemRepository(session)
-            repo.create_problem(record)
-            session.commit()
+        # Save to Git repository
+        repo = repository.ProblemRepository()
+        repo.create_problem(record)
             
         return problem_id
         

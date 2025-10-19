@@ -3,6 +3,7 @@
 import json
 import tempfile
 import pytest
+import re
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -307,3 +308,135 @@ class TestWebDeploymentManager:
 
 if __name__ == "__main__":
     pytest.main([__file__])
+
+
+class TestMobileResponsiveDashboard:
+    """Test mobile responsive dashboard functionality."""
+    
+    def test_dashboard_mobile_css_present(self, temp_repo):
+        """Test that mobile responsive CSS is present in dashboard template."""
+        output_path = temp_repo / "output"
+        
+        with patch('maya.core.web_deployment.GitRepository'):
+            generator = StaticSiteGenerator(temp_repo, output_path)
+            
+            # Mock the problem repository to return empty list
+            with patch.object(generator.problem_repo, 'list_problems', return_value=[]):
+                generator.generate_site()
+            
+            # Check that dashboard.html exists
+            dashboard_path = output_path / "dashboard.html"
+            assert dashboard_path.exists()
+            
+            # Read dashboard content
+            dashboard_content = dashboard_path.read_text()
+            
+            # Check for mobile responsive CSS classes and media queries
+            mobile_css_patterns = [
+                r'@media.*max-width.*768px',  # Mobile media query
+                r'\.sidebar-mobile-toggle',   # Mobile sidebar toggle
+                r'\.sidebar-backdrop',        # Mobile backdrop
+                r'\.sidebar\.show',          # Mobile sidebar show state
+                r'touch-action',             # Touch optimization
+                r'min-height.*44px',         # Touch target size
+                r'font-size.*16px',          # iOS zoom prevention
+            ]
+            
+            for pattern in mobile_css_patterns:
+                assert re.search(pattern, dashboard_content), f"Mobile CSS pattern '{pattern}' not found"
+    
+    def test_dashboard_mobile_javascript_present(self, temp_repo):
+        """Test that mobile JavaScript functionality is present in dashboard template."""
+        output_path = temp_repo / "output"
+        
+        with patch('maya.core.web_deployment.GitRepository'):
+            generator = StaticSiteGenerator(temp_repo, output_path)
+            
+            # Mock the problem repository to return empty list
+            with patch.object(generator.problem_repo, 'list_problems', return_value=[]):
+                generator.generate_site()
+            
+            # Check that dashboard.html exists
+            dashboard_path = output_path / "dashboard.html"
+            assert dashboard_path.exists()
+            
+            # Read dashboard content
+            dashboard_content = dashboard_path.read_text()
+            
+            # Check for mobile JavaScript functionality
+            mobile_js_patterns = [
+                r'setupMobileFeatures',      # Mobile setup method
+                r'createMobileSidebar',      # Mobile sidebar creation
+                r'setupTouchGestures',       # Touch gesture setup
+                r'handleSwipeGesture',       # Swipe handling
+                r'toggleMobileSidebar',      # Sidebar toggle
+                r'isMobile.*window\.innerWidth', # Mobile detection
+                r'touchStartX',              # Touch coordinates
+                r'swipeThreshold',           # Swipe threshold
+            ]
+            
+            for pattern in mobile_js_patterns:
+                assert re.search(pattern, dashboard_content), f"Mobile JS pattern '{pattern}' not found"
+    
+    def test_dashboard_accessibility_features(self, temp_repo):
+        """Test that accessibility features are present in dashboard template."""
+        output_path = temp_repo / "output"
+        
+        with patch('maya.core.web_deployment.GitRepository'):
+            generator = StaticSiteGenerator(temp_repo, output_path)
+            
+            # Mock the problem repository to return empty list
+            with patch.object(generator.problem_repo, 'list_problems', return_value=[]):
+                generator.generate_site()
+            
+            # Check that dashboard.html exists
+            dashboard_path = output_path / "dashboard.html"
+            assert dashboard_path.exists()
+            
+            # Read dashboard content
+            dashboard_content = dashboard_path.read_text()
+            
+            # Check for accessibility features
+            accessibility_patterns = [
+                r'aria-label',               # ARIA labels
+                r'prefers-reduced-motion',   # Reduced motion support
+                r'prefers-contrast.*high',   # High contrast support
+                r'prefers-color-scheme.*dark', # Dark mode support
+                r'tabindex',                 # Keyboard navigation
+                r'role=',                    # ARIA roles
+            ]
+            
+            for pattern in accessibility_patterns:
+                assert re.search(pattern, dashboard_content), f"Accessibility pattern '{pattern}' not found"
+    
+    def test_dashboard_performance_optimizations(self, temp_repo):
+        """Test that performance optimizations are present in dashboard template."""
+        output_path = temp_repo / "output"
+        
+        with patch('maya.core.web_deployment.GitRepository'):
+            generator = StaticSiteGenerator(temp_repo, output_path)
+            
+            # Mock the problem repository to return empty list
+            with patch.object(generator.problem_repo, 'list_problems', return_value=[]):
+                generator.generate_site()
+            
+            # Check that dashboard.html exists
+            dashboard_path = output_path / "dashboard.html"
+            assert dashboard_path.exists()
+            
+            # Read dashboard content
+            dashboard_content = dashboard_path.read_text()
+            
+            # Check for performance optimizations
+            performance_patterns = [
+                r'transform3d',              # Hardware acceleration
+                r'will-change',              # Performance hints
+                r'-webkit-overflow-scrolling.*touch', # iOS smooth scrolling
+                r'overscroll-behavior',      # Scroll optimization
+                r'contain.*layout',          # CSS containment
+                r'font-display.*swap',       # Font loading optimization
+                r'passive.*true',            # Passive event listeners
+            ]
+            
+            for pattern in performance_patterns:
+                assert re.search(pattern, dashboard_content), f"Performance pattern '{pattern}' not found"

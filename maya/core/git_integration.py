@@ -124,15 +124,23 @@ class GitRepository:
         except subprocess.CalledProcessError as e:
             error_msg = e.stderr.decode() if isinstance(e.stderr, bytes) else str(e.stderr)
             
+            # Use friendly error messages
+            try:
+                from maya.cli.git_utils.git_friendly_errors import error_translator
+                friendly_error = error_translator.translate_error(error_msg)
+                base_message = friendly_error["friendly_message"]
+            except ImportError:
+                base_message = f"Git command failed: {error_msg}"
+            
             # Classify errors for better handling
             if "Permission denied" in error_msg or "access denied" in error_msg.lower():
-                raise GitPermissionError(f"Git permission error: {error_msg}")
+                raise GitPermissionError(base_message)
             elif "merge conflict" in error_msg.lower() or "conflict" in error_msg.lower():
-                raise GitConflictError(f"Git merge conflict: {error_msg}")
+                raise GitConflictError(base_message)
             elif any(net_err in error_msg.lower() for net_err in ["network", "connection", "timeout", "resolve"]):
-                raise GitNetworkError(f"Git network error: {error_msg}")
+                raise GitNetworkError(base_message)
             else:
-                raise GitError(f"Git command failed: {error_msg}")
+                raise GitError(base_message)
         
         except FileNotFoundError:
             raise GitError("Git is not installed or not found in PATH")

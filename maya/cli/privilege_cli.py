@@ -5,7 +5,7 @@ from __future__ import annotations
 import click
 
 from maya.core import repository, schemas
-from maya.core.db import session_scope
+# Removed SQLite dependency - using Git-based storage
 
 from .display import display_privileged_commands
 from .tool_utils import execute_privileged_command

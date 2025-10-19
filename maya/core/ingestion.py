@@ -14,7 +14,7 @@ from maya.ai_tools import DerivedGenerator
 from maya.ai_tools.transcribe import ImageTranscriber
 from maya.core import models, repository, schemas
 from maya.core.config import get_llm_config, get_ingestion_config
-from maya.core.db import session_scope
+# Removed SQLite dependency - using Git-based storage
 from maya.core.llm_service import LLMResponse
 from maya.core.latex_templates import LaTeXTemplateEngine, TemplateContext
 from maya.core.git_directory import GitDirectoryManager
@@ -1693,21 +1693,23 @@ class IngestionWorkflow:
             source_info=source_info,
         )
 
-        # Save to database
+        # Save to Git repository
         try:
-            with session_scope() as session:
-                repo = repository.ProblemRepository(session)
+            repo = repository.ProblemRepository()
 
-                # Check if problem already exists
-                existing = session.get(models.Problem, problem_id)
+            # Check if problem already exists
+            try:
+                existing = repo.get_problem(problem_id)
                 if existing:
                     click.secho(
                         f"⚠️  Problem {problem_id} already exists", fg="yellow")
                     if interactive and not click.confirm("Overwrite existing problem?"):
                         return None
+            except repository.ProblemNotFoundError:
+                # Problem doesn't exist, which is fine
+                pass
 
-                repo.create_problem(record)
-                session.commit()
+            repo.create_problem(record)
 
             click.secho(f"✅ Problem saved: {problem_id}", fg="green")
             self.successes += 1

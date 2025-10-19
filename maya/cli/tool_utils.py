@@ -15,7 +15,7 @@ from click.testing import CliRunner
 from maya.ai_tools import DerivedGenerator, VariantGenerator, VariantGenerationError
 from maya.ai_tools.derived import DerivedProblemError
 from maya.core import repository, schemas
-from maya.core.db import session_scope
+# Removed SQLite dependency - using Git-based storage
 MAX_DISPLAY = 50
 
 
@@ -46,9 +46,8 @@ def tool_get_problems(payload: dict) -> dict:
         difficulty_max = int(difficulty_max)
     order = (payload.get("order") or "created_at_desc").lower()
 
-    with session_scope() as session:
-        repo = repository.ProblemRepository(session)
-        total = repo.count_problems(
+    repo = repository.ProblemRepository()
+    total = repo.count_problems(
             subject=subject_enum,
             topics=topics,
             difficulty_min=difficulty_min,
@@ -113,17 +112,16 @@ def tool_get_derived_problems(payload: dict) -> dict:
         except ValueError as exc:
             raise click.ClickException(f"Invalid status: {status_filter}") from exc
     
-    with session_scope() as session:
-        repo = repository.ProblemRepository(session)
-        
-        # Check if canonical problem exists
-        try:
-            canonical = repo.get_problem(problem_id)
-        except repository.ProblemNotFoundError as exc:
-            raise click.ClickException(f"Problem {problem_id} not found") from exc
-        
-        # Get derived problems
-        derived_problems = repo.list_derived_problems(problem_id, status_enum)
+    repo = repository.ProblemRepository()
+    
+    # Check if canonical problem exists
+    try:
+        canonical = repo.get_problem(problem_id)
+    except repository.ProblemNotFoundError as exc:
+        raise click.ClickException(f"Problem {problem_id} not found") from exc
+    
+    # Get derived problems
+    derived_problems = repo.list_derived_problems(problem_id, status_enum)
         
         rows = []
         for derived in derived_problems:
@@ -192,19 +190,17 @@ def tool_generate_derived(payload: dict) -> dict:
 
         derived_payload = schemas.DerivedProblemPayload.model_validate(payload_data)
 
-        with session_scope() as session:
-            repo = repository.ProblemRepository(session)
-            version = repo.next_derived_version(problem_id, derived_type)
-            derived_record = schemas.DerivedProblemRecord(
-                derived_type=derived_type,
-                status=status,
-                version=version,
-                prompt_version=prompt_version,
-                payload=derived_payload,
-                review_notes=review_notes,
-            )
-            repo.add_derived_problem(problem_id, derived_record)
-            session.commit()
+        repo = repository.ProblemRepository()
+        version = repo.next_derived_version(problem_id, derived_type)
+        derived_record = schemas.DerivedProblemRecord(
+            derived_type=derived_type,
+            status=status,
+            version=version,
+            prompt_version=prompt_version,
+            payload=derived_payload,
+            review_notes=review_notes,
+        )
+        repo.add_derived_problem(problem_id, derived_record)
         return {"status": "ok", "version": version, "token_usage": token_usage}
 
     generator = DerivedGenerator(model=model)
@@ -256,13 +252,12 @@ def tool_create_dpp(payload: dict) -> dict:
     title = payload.get("title", "Daily Practice Problems")
     subject = payload.get("subject", "Physics")
 
-    with session_scope() as session:
-        repo = repository.ProblemRepository(session)
-        problems = repo.list_problems(
-            topics=topics or None,
-            difficulty_max=difficulty_max,
-            limit=count,
-        )
+    repo = repository.ProblemRepository()
+    problems = repo.list_problems(
+        topics=topics or None,
+        difficulty_max=difficulty_max,
+        limit=count,
+    )
 
     if not problems:
         return {"status": "empty", "output_path": None}
@@ -389,10 +384,8 @@ def tool_review_problem(payload: dict) -> dict:
         else schemas.DerivedProblemStatus.REJECTED
     )
 
-    with session_scope() as session:
-        repo = repository.ProblemRepository(session)
-        updated_version = repo.update_derived_status(problem_id, derived_type, status, version_value)
-        session.commit()
+    repo = repository.ProblemRepository()
+    updated_version = repo.update_derived_status(problem_id, derived_type, status, version_value)
 
     return {"status": "ok", "updated_version": updated_version}
 
@@ -463,12 +456,11 @@ def tool_generate_variants(payload: dict) -> dict:
     generated: list[dict] = []
     total_usage = {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0}
 
-    with session_scope() as session:
-        repo = repository.ProblemRepository(session)
-        try:
-            source_problem = repo.get_problem(problem_id)
-        except repository.ProblemNotFoundError as exc:
-            raise click.ClickException(f"Problem {problem_id} not found") from exc
+    repo = repository.ProblemRepository()
+    try:
+        source_problem = repo.get_problem(problem_id)
+    except repository.ProblemNotFoundError as exc:
+        raise click.ClickException(f"Problem {problem_id} not found") from exc
 
         prefix = problem_id.split("_", 1)[0]
         for idx in range(1, count + 1):
@@ -705,10 +697,9 @@ def tool_get_statistics(payload: dict) -> dict:
         # Fallback to legacy system for compatibility
         return _legacy_get_statistics(payload)
 def _legacy_get_statistics(payload: dict) -> dict:
-    """Legacy statistics function for backward compatibility."""
+    """Git-based statistics function."""
     try:
-        from maya.core.db import session_scope
-        from maya.core import repository, schemas, models
+        from maya.core import repository, schemas
         from collections import defaultdict
         
         stat_type = payload.get("type", "overview")
@@ -716,35 +707,25 @@ def _legacy_get_statistics(payload: dict) -> dict:
         detailed = payload.get("detailed", False)
         limit = payload.get("limit", 20)
         
-        with session_scope() as session:
-            repo = repository.ProblemRepository(session)
+        repo = repository.ProblemRepository()
+        
+        if stat_type == "overview":
+            # Use Git-based statistics
+            stats = repo.get_repository_statistics()
             
-            if stat_type == "overview":
-                # General overview
-                total_problems = repo.count_problems()
-                
-                subject_counts = {}
-                for subj in schemas.Subject:
-                    count = repo.count_problems(subject=subj)
-                    if count > 0:
-                        subject_counts[subj.value] = count
-                
-                derived_count = session.query(models.DerivedProblem).count()
-                variant_count = session.query(models.ProblemVariant).count()
-                
-                return {
-                    "status": "ok",
-                    "type": "overview",
-                    "data": {
-                        "total_problems": total_problems,
-                        "subjects": subject_counts,
-                        "derived_problems": derived_count,
-                        "variants": variant_count
+            return {
+                "status": "ok",
+                "type": "overview",
+                "data": {
+                        "total_problems": stats["total_problems"],
+                        "subjects": stats["by_subject"],
+                        "derived_problems": stats["derived_problems"],
+                        "variants": stats["variant_problems"]
                     }
                 }
             
             elif stat_type == "topics":
-                # Topic analysis
+                # Topic analysis using Git-based data
                 subject_enum = schemas.Subject(subject) if subject else None
                 problems = repo.list_problems(subject=subject_enum, raw=True)
                 
@@ -752,12 +733,13 @@ def _legacy_get_statistics(payload: dict) -> dict:
                 topic_subjects = defaultdict(set)
                 
                 for problem in problems:
-                    if problem.topics:
-                        for topic in problem.topics:
+                    topics = problem.get("topics", [])
+                    if topics:
+                        for topic in topics:
                             if isinstance(topic, str) and topic.strip():
                                 clean_topic = topic.strip()
                                 topic_counts[clean_topic] += 1
-                                topic_subjects[clean_topic].add(problem.subject)
+                                topic_subjects[clean_topic].add(problem.get("subject", "unknown"))
                 
                 sorted_topics = sorted(topic_counts.items(), key=lambda x: x[1], reverse=True)[:limit]
                 

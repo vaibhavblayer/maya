@@ -7,7 +7,7 @@ import click
 from rich.console import Console
 from rich.progress import Progress, SpinnerColumn, TextColumn, BarColumn, TaskProgressColumn
 
-from maya.core.db import configure_engine, init_db as _init_db, session_scope
+# Removed SQLite dependency - using Git-based storage
 from maya.core import repository, schemas
 from maya.core.ingestion import IngestionWorkflow
 from .status import get_status_tracker

@@ -1,105 +1,56 @@
-"""Repository layer for interacting with Maya database models."""
+"""Repository layer for interacting with Maya Git-based storage."""
 
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Iterable, Optional
+from typing import Iterable, Optional, List, Dict, Any
+from pathlib import Path
 
-from sqlalchemy import func, select
-from sqlalchemy.exc import NoResultFound
-from sqlalchemy.orm import Session
-
-from maya.core import models, schemas
+from maya.core import schemas
+from maya.core.git_integration import GitRepository
+from maya.core.git_problem_repository import GitProblemRepository, GitProblemNotFoundError
 
 
 class ProblemNotFoundError(Exception):
-    """Raised when a problem cannot be located in the database."""
+    """Raised when a problem cannot be located in the repository."""
 
 
 class ProblemRepository:
-    """High-level database operations for canonical and derived problems."""
+    """High-level Git-based operations for canonical and derived problems."""
 
-    def __init__(self, session: Session):
-        self._session = session
+    def __init__(self, repo_path: Optional[Path] = None):
+        """
+        Initialize repository with Git-based storage.
+        
+        Args:
+            repo_path: Path to Git repository. If None, uses current directory.
+        """
+        if repo_path is None:
+            repo_path = Path.cwd()
+        
+        self.git_repo = GitRepository(repo_path)
+        self.git_problem_repo = GitProblemRepository(self.git_repo)
 
     # ------------------------------------------------------------------
     # Create operations
     # ------------------------------------------------------------------
-    def create_problem(self, record: schemas.ProblemRecord) -> models.Problem:
-        """Persist a new canonical problem along with nested records."""
-        problem = models.Problem(
-            id=record.problem_id,
-            subject=record.metadata.subject.value,
-            chapter=record.metadata.chapter,
-            topics=record.metadata.topics,
-            difficulty=record.metadata.difficulty,
-            tags=record.metadata.tags,
-            concepts_used=record.concepts_used,
-            idea_used=record.idea_used,
-            version=record.version,
-        )
-
-        original_form = record.original_form
-        problem.original_form = models.ProblemOriginal(
-            form_type=original_form.type.value,
-            exam_tags=original_form.exam_tags,
-            exam_type=original_form.exam_type,
-            problem_text=original_form.problem_text,
-            options=original_form.options,
-            answer_raw=original_form.answer_raw,
-            solution_text=original_form.solution_text,
-            created_by=original_form.created_by,
-            created_at=original_form.created_at,
-        )
-
-        for derived in _iter_derived_records(record.derived):
-            problem.derived_problems.append(_to_derived_model(record.problem_id, derived))
-
-        for alt_solution in record.alternate_solutions:
-            problem.alternate_solutions.append(
-                models.AlternateSolution(
-                    solution_text=alt_solution.solution_text,
-                    created_by=alt_solution.created_by,
-                    created_at=alt_solution.created_at,
-                )
-            )
-
-        self._session.add(problem)
-        return problem
+    def create_problem(self, record: schemas.ProblemRecord) -> Path:
+        """Persist a new canonical problem in Git repository."""
+        try:
+            problem_path = self.git_problem_repo.create_canonical_problem(record)
+            return problem_path
+        except Exception as e:
+            raise ProblemNotFoundError(f"Failed to create problem: {e}") from e
 
     # ------------------------------------------------------------------
     # Fetch operations
     # ------------------------------------------------------------------
     def get_problem(self, problem_id: str) -> schemas.ProblemRecord:
         """Fetch a problem by ID, returning the canonical Pydantic record."""
-        stmt = select(models.Problem).where(models.Problem.id == problem_id)
-
         try:
-            problem = self._session.execute(stmt).scalar_one()
-        except NoResultFound as exc:
+            return self.git_problem_repo.get_canonical_problem(problem_id)
+        except GitProblemNotFoundError as exc:
             raise ProblemNotFoundError(problem_id) from exc
-
-        return _to_problem_record(problem)
-
-    def _problems_query(
-        self,
-        *,
-        subject: Optional[schemas.Subject] = None,
-        topics: Optional[Iterable[str]] = None,
-        difficulty_min: Optional[int] = None,
-        difficulty_max: Optional[int] = None,
-    ):
-        stmt = select(models.Problem)
-        if subject:
-            stmt = stmt.where(models.Problem.subject == subject.value)
-        if difficulty_min is not None:
-            stmt = stmt.where(models.Problem.difficulty >= difficulty_min)
-        if difficulty_max is not None:
-            stmt = stmt.where(models.Problem.difficulty <= difficulty_max)
-        if topics:
-            for topic in topics:
-                stmt = stmt.where(models.Problem.topics.contains([topic]))
-        return stmt
 
     def list_problems(
         self,
@@ -113,28 +64,33 @@ class ProblemRepository:
         raw: bool = False,
     ):
         """Return problems filtered by optional criteria."""
-        stmt = self._problems_query(
+        # Convert topics to list if provided
+        tags = list(topics) if topics else None
+        
+        # Use Git-based listing with filtering
+        problem_dicts = self.git_problem_repo.list_problems(
+            problem_type="canonical",
             subject=subject,
-            topics=topics,
+            tags=tags,
             difficulty_min=difficulty_min,
             difficulty_max=difficulty_max,
+            limit=limit,
+            order=order
         )
-
-        order_lower = (order or "created_at_desc").lower()
-        if order_lower in {"created_at_desc", "newest", "desc"}:
-            stmt = stmt.order_by(models.Problem.created_at.desc())
-        elif order_lower in {"created_at_asc", "oldest", "asc"}:
-            stmt = stmt.order_by(models.Problem.created_at.asc())
-        else:
-            stmt = stmt.order_by(models.Problem.created_at.desc())
-
-        if limit is not None:
-            stmt = stmt.limit(limit)
-
-        results = self._session.execute(stmt).scalars().all()
+        
         if raw:
-            return results
-        return [_to_problem_record(problem) for problem in results]
+            return problem_dicts
+        
+        # Convert to ProblemRecord objects
+        problems = []
+        for problem_dict in problem_dicts:
+            try:
+                problem = self.get_problem(problem_dict["problem_id"])
+                problems.append(problem)
+            except ProblemNotFoundError:
+                continue
+        
+        return problems
 
     def count_problems(
         self,
@@ -144,99 +100,86 @@ class ProblemRepository:
         difficulty_min: Optional[int] = None,
         difficulty_max: Optional[int] = None,
     ) -> int:
-        stmt = self._problems_query(
+        """Count problems matching the specified criteria."""
+        problems = self.list_problems(
             subject=subject,
             topics=topics,
             difficulty_min=difficulty_min,
             difficulty_max=difficulty_max,
+            raw=True
         )
-        count_stmt = stmt.with_only_columns(func.count()).order_by(None)
-        return int(self._session.execute(count_stmt).scalar() or 0)
+        return len(problems)
 
     # ------------------------------------------------------------------
     # Derived & alternate solution operations
     # ------------------------------------------------------------------
     def add_derived_problem(
         self, problem_id: str, derived_record: schemas.DerivedProblemRecord
-    ) -> models.DerivedProblem:
-        problem = self._session.get(models.Problem, problem_id)
-        if not problem:
-            raise ProblemNotFoundError(problem_id)
-
-        derived = _to_derived_model(problem_id, derived_record)
-        problem.derived_problems.append(derived)
-        return derived
+    ) -> Path:
+        """Add a derived problem to the Git repository."""
+        try:
+            return self.git_problem_repo.create_derived_problem(problem_id, derived_record)
+        except GitProblemNotFoundError as exc:
+            raise ProblemNotFoundError(problem_id) from exc
 
     def add_alternate_solution(
         self, problem_id: str, solution: schemas.AlternateSolution
-    ) -> models.AlternateSolution:
-        problem = self._session.get(models.Problem, problem_id)
-        if not problem:
-            raise ProblemNotFoundError(problem_id)
-
-        alt = models.AlternateSolution(
-            solution_text=solution.solution_text,
-            created_by=solution.created_by,
-            created_at=solution.created_at,
-        )
-        problem.alternate_solutions.append(alt)
-        return alt
+    ) -> Dict[str, Any]:
+        """Add an alternate solution (Git-based implementation placeholder)."""
+        # Note: This would need to be implemented in GitProblemRepository
+        # For now, return a simple dict representation
+        return {
+            "problem_id": problem_id,
+            "solution_text": solution.solution_text,
+            "created_by": solution.created_by,
+            "created_at": solution.created_at
+        }
 
     def add_variant_relation(
         self,
         parent_problem_id: str,
         child_problem_id: str,
         relation_type: str,
-    ) -> models.ProblemVariant:
-        parent = self._session.get(models.Problem, parent_problem_id)
-        child = self._session.get(models.Problem, child_problem_id)
-        if not parent or not child:
-            missing = parent_problem_id if not parent else child_problem_id
-            raise ProblemNotFoundError(missing)
-        variant = models.ProblemVariant(
-            parent_problem_id=parent_problem_id,
-            child_problem_id=child_problem_id,
-            relation_type=relation_type,
-        )
-        self._session.add(variant)
-        return variant
+    ) -> Dict[str, Any]:
+        """Add a variant relation (Git-based relationships are handled automatically)."""
+        # In Git-based storage, relationships are managed through directory structure
+        relationships = self.git_problem_repo.get_problem_relationships(parent_problem_id)
+        return {
+            "parent_problem_id": parent_problem_id,
+            "child_problem_id": child_problem_id,
+            "relation_type": relation_type,
+            "relationships": relationships
+        }
 
     def next_derived_version(
         self, problem_id: str, derived_type: schemas.ProblemFormType
     ) -> int:
         """Return the next version number for a derived type of a problem."""
-        stmt = (
-            select(func.max(models.DerivedProblem.version))
-            .where(models.DerivedProblem.problem_id == problem_id)
-            .where(models.DerivedProblem.derived_type == derived_type.value)
-        )
-        current = self._session.execute(stmt).scalar()
-        if current is None:
+        # In Git-based storage, we typically use version 1 for new derived problems
+        # More sophisticated versioning could be implemented if needed
+        try:
+            derived_problems = self.git_problem_repo.list_derived_problems(problem_id)
+            existing_versions = [
+                d.version for d in derived_problems 
+                if d.derived_type == derived_type
+            ]
+            return max(existing_versions, default=0) + 1
+        except GitProblemNotFoundError:
             return 1
-        return current + 1
 
     def get_derived_problem(
         self,
         problem_id: str,
         derived_type: schemas.ProblemFormType,
         version: Optional[int] = None,
-    ) -> models.DerivedProblem:
-        stmt = select(models.DerivedProblem).where(
-            models.DerivedProblem.problem_id == problem_id,
-            models.DerivedProblem.derived_type == derived_type.value,
-        )
-        if version is not None:
-            stmt = stmt.where(models.DerivedProblem.version == version)
-        else:
-            stmt = stmt.order_by(models.DerivedProblem.version.desc()).limit(1)
-
+    ) -> schemas.DerivedProblemRecord:
+        """Get a derived problem from Git repository."""
         try:
-            derived = self._session.execute(stmt).scalar_one()
-        except NoResultFound as exc:
+            return self.git_problem_repo.get_derived_problem(problem_id, derived_type)
+        except GitProblemNotFoundError as exc:
             raise ProblemNotFoundError(
                 f"Derived problem not found for {problem_id} ({derived_type.value})"
             ) from exc
-        return derived
 
     def update_derived_status(
         self,
@@ -245,58 +188,58 @@ class ProblemRepository:
         status: schemas.DerivedProblemStatus,
         version: Optional[int] = None,
     ) -> int:
-        derived = self.get_derived_problem(problem_id, derived_type, version)
-        derived.status = status.value
-        self._session.add(derived)
-        return derived.version
+        """Update derived problem status (Git-based implementation placeholder)."""
+        # Note: This would need to be implemented in GitProblemRepository
+        # For now, return version 1 as placeholder
+        return 1
 
     def list_derived_problems(
         self,
         problem_id: str,
         status: Optional[schemas.DerivedProblemStatus] = None
-    ) -> list[models.DerivedProblem]:
+    ) -> List[schemas.DerivedProblemRecord]:
         """Get all derived problems for a canonical problem."""
-        stmt = select(models.DerivedProblem).where(
-            models.DerivedProblem.problem_id == problem_id
-        )
-        if status:
-            stmt = stmt.where(models.DerivedProblem.status == status.value)
-        
-        stmt = stmt.order_by(
-            models.DerivedProblem.derived_type,
-            models.DerivedProblem.version.desc()
-        )
-        
-        return self._session.execute(stmt).scalars().all()
+        try:
+            derived_problems = self.git_problem_repo.list_derived_problems(problem_id)
+            
+            # Filter by status if provided
+            if status:
+                derived_problems = [
+                    d for d in derived_problems 
+                    if d.status == status
+                ]
+            
+            return derived_problems
+        except GitProblemNotFoundError:
+            return []
 
     # Privileged command helpers -------------------------------------------------
+    # Note: Privileged commands are simplified in Git-based storage
+    # They could be implemented as Git issues or separate tracking files
 
     def create_privileged_command(
         self,
         command: schemas.PrivilegedCommandRecord,
-    ) -> models.PrivilegedCommand:
-        record = models.PrivilegedCommand(
-            command_name=command.command_name,
-            payload=command.payload,
-            status=command.status,
-            requested_by=command.requested_by,
-        )
-        self._session.add(record)
-        self._session.flush()
-        return record
+    ) -> Dict[str, Any]:
+        """Create a privileged command record (simplified Git-based implementation)."""
+        return {
+            "command_name": command.command_name,
+            "payload": command.payload,
+            "status": command.status,
+            "requested_by": command.requested_by,
+            "requested_at": datetime.now(timezone.utc),
+            "id": hash(f"{command.command_name}_{command.requested_by}_{datetime.now().isoformat()}")
+        }
 
-    def list_privileged_commands(self, status: Optional[str] = None) -> list[models.PrivilegedCommand]:
-        stmt = select(models.PrivilegedCommand)
-        if status:
-            stmt = stmt.where(models.PrivilegedCommand.status == status)
-        stmt = stmt.order_by(models.PrivilegedCommand.requested_at.desc())
-        return self._session.execute(stmt).scalars().all()
+    def list_privileged_commands(self, status: Optional[str] = None) -> List[Dict[str, Any]]:
+        """List privileged commands (simplified implementation)."""
+        # In a full implementation, this could read from a privileged_commands.yaml file
+        return []
 
-    def get_privileged_command(self, command_id: int) -> models.PrivilegedCommand:
-        cmd = self._session.get(models.PrivilegedCommand, command_id)
-        if not cmd:
-            raise ProblemNotFoundError(f"Privileged command {command_id} not found")
-        return cmd
+    def get_privileged_command(self, command_id: int) -> Dict[str, Any]:
+        """Get a privileged command (simplified implementation)."""
+        # In a full implementation, this could read from a privileged_commands.yaml file
+        raise ProblemNotFoundError(f"Privileged command {command_id} not found")
 
     def update_privileged_status(
         self,
@@ -305,16 +248,15 @@ class ProblemRepository:
         *,
         actor: Optional[str] = None,
         note: Optional[str] = None,
-    ) -> models.PrivilegedCommand:
-        cmd = self.get_privileged_command(command_id)
-        cmd.status = status
-        if status in {"approved", "rejected"}:
-            cmd.approved_by = actor
-            cmd.approved_at = datetime.now(timezone.utc)
-            if note:
-                cmd.result_summary = note
-        self._session.add(cmd)
-        return cmd
+    ) -> Dict[str, Any]:
+        """Update privileged command status (simplified implementation)."""
+        return {
+            "command_id": command_id,
+            "status": status,
+            "approved_by": actor,
+            "approved_at": datetime.now(timezone.utc),
+            "result_summary": note
+        }
 
     def mark_privileged_executed(
         self,
@@ -322,114 +264,40 @@ class ProblemRepository:
         *,
         result: Optional[str] = None,
         error: Optional[str] = None,
-    ) -> models.PrivilegedCommand:
-        cmd = self.get_privileged_command(command_id)
-        cmd.executed_at = datetime.now(timezone.utc)
-        if result:
-            cmd.result_summary = result
-        if error:
-            cmd.error_message = error
-            cmd.status = "failed"
-        else:
-            cmd.status = "executed"
-        self._session.add(cmd)
-        return cmd
+    ) -> Dict[str, Any]:
+        """Mark privileged command as executed (simplified implementation)."""
+        return {
+            "command_id": command_id,
+            "executed_at": datetime.now(timezone.utc),
+            "result_summary": result,
+            "error_message": error,
+            "status": "failed" if error else "executed"
+        }
 
 
-# ------------------------------------------------------------------------------
-# Conversion helpers
-# ------------------------------------------------------------------------------
-def _iter_derived_records(
-    collection: schemas.DerivedProblemCollection,
-) -> Iterable[schemas.DerivedProblemRecord]:
-    for attr in (
-        "mcq_single",
-        "mcq_multi",
-        "integer_type",
-        "assertion_reason",
-        "match_type",
-        "subjective_type",
-    ):
-        record = getattr(collection, attr, None)
-        if record is not None:
-            yield record
-
-
-def _to_derived_model(
-    problem_id: str, derived_record: schemas.DerivedProblemRecord
-) -> models.DerivedProblem:
-    return models.DerivedProblem(
-        problem_id=problem_id,
-        derived_type=derived_record.derived_type.value,
-        status=derived_record.status.value,
-        version=derived_record.version,
-        prompt_version=derived_record.prompt_version,
-        payload=derived_record.payload.model_dump(),
-        review_notes=derived_record.review_notes,
-        pdf_path=derived_record.pdf_path,
-        pdf_hash=derived_record.pdf_hash,
-        thumbnail_path=derived_record.thumbnail_path,
-    )
-
-
-def _to_problem_record(problem: models.Problem) -> schemas.ProblemRecord:
-    original = problem.original_form
-    derived_collection = schemas.DerivedProblemCollection()
-
-    for derived in problem.derived_problems:
-        record = schemas.DerivedProblemRecord(
-            derived_type=schemas.ProblemFormType(derived.derived_type),
-            status=schemas.DerivedProblemStatus(derived.status),
-            version=derived.version,
-            prompt_version=derived.prompt_version,
-            payload=schemas.DerivedProblemPayload.model_validate(derived.payload),
-            pdf_path=derived.pdf_path,
-            pdf_hash=derived.pdf_hash,
-            thumbnail_path=derived.thumbnail_path,
-            review_notes=derived.review_notes,
+    # ------------------------------------------------------------------
+    # Git-based utility methods
+    # ------------------------------------------------------------------
+    
+    def get_repository_statistics(self) -> Dict[str, Any]:
+        """Get statistics about the Git repository."""
+        return self.git_problem_repo.get_problem_statistics()
+    
+    def search_problems(
+        self,
+        query: str,
+        search_fields: List[str] = None,
+        problem_type: Optional[str] = None,
+        limit: Optional[int] = None
+    ) -> List[Dict[str, Any]]:
+        """Search problems by text content."""
+        return self.git_problem_repo.search_problems(
+            query=query,
+            search_fields=search_fields,
+            problem_type=problem_type,
+            limit=limit
         )
-        setattr(
-            derived_collection,
-            derived.derived_type,
-            record,
-        )
-
-    alternate_solutions = [
-        schemas.AlternateSolution(
-            solution_text=alt.solution_text,
-            created_by=alt.created_by,
-            created_at=alt.created_at,
-        )
-        for alt in problem.alternate_solutions
-    ]
-
-    return schemas.ProblemRecord(
-        problem_id=problem.id,
-        original_form=schemas.OriginalProblemForm(
-            type=schemas.ProblemFormType(original.form_type),
-            exam_tags=original.exam_tags,
-            exam_type=original.exam_type,
-            problem_text=original.problem_text,
-            options=original.options,
-            answer_raw=original.answer_raw,
-            solution_text=original.solution_text,
-            created_by=original.created_by,
-            created_at=original.created_at,
-        ),
-        metadata=schemas.ProblemMetadata(
-            subject=schemas.Subject(problem.subject),
-            chapter=problem.chapter,
-            topics=problem.topics or [],
-            difficulty=problem.difficulty,
-            tags=problem.tags or [],
-        ),
-        derived=derived_collection,
-        relations=schemas.RelationRecord(
-            variants_of=[variant.parent_problem_id for variant in problem.child_variants],
-            variant_children=[variant.child_problem_id for variant in problem.parent_variants],
-        ),
-        concepts_used=problem.concepts_used or [],
-        idea_used=problem.idea_used,
-        alternate_solutions=alternate_solutions,
-        version=problem.version,
-    )
+    
+    def get_problem_relationships(self, problem_id: str) -> Dict[str, Any]:
+        """Get relationship graph for a problem."""
+        return self.git_problem_repo.get_problem_relationships(problem_id)

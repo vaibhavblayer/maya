@@ -1934,8 +1934,9 @@ maya local validate canonical/calc_001/
         
         with open(example3_dir / "README.md", 'w') as f:
             f.write(example3_content)
-de
-f main():
+
+
+def main():
     """Main entry point for team workflow documentation generation."""
     import sys
     
