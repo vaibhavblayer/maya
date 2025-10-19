@@ -13,6 +13,7 @@ dependencies = [
     "click>=8.1",
     "openai>=1.50",
     "jsonschema>=4.22",
+    "rich>=13.0",
 ]
 
 [project.optional-dependencies]
@@ -20,8 +21,8 @@ test = [
     "pytest>=8.0",
 ]
 
-[tool.poetry.scripts]
-maya = "maya.cli.main:cli"
+[project.scripts]
+maya = "maya.cli:cli"
 
 
 [build-system]

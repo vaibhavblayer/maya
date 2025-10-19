@@ -32,8 +32,11 @@ class TranscriptionResult:
 class ImageTranscriber:
     """Generate LaTeX from problem images using the OpenAI Responses API."""
 
-    def __init__(self, model: str = "gpt-4o-mini") -> None:
+    def __init__(self, model: Optional[str] = None) -> None:
         self._client = get_openai_client()
+        if model is None:
+            from maya.core.config import get_llm_config
+            model = get_llm_config().transcription_model
         self._model = model
 
     def transcribe(self, image_path: Path, derived_type: Any) -> Dict[str, Any]:
@@ -42,9 +45,13 @@ class ImageTranscriber:
 
         image_data_url = make_data_url(str(image_path))
 
-        response = self._client.responses.create(
-            model=self._model,
-            input=[
+        # Get reasoning effort from config
+        from maya.core.config import get_llm_config
+        config = get_llm_config()
+        
+        request_kwargs = {
+            "model": self._model,
+            "input": [
                 {"role": "developer", "content": [{"type": "input_text", "text": TRANSCRIBE_PROMPT}]},
                 {
                     "role": "user",
@@ -53,11 +60,16 @@ class ImageTranscriber:
                     ],
                 },
             ],
-            text={"format": {"type": "text"}},
-            reasoning={"effort": "medium"},
-            stream=False,
-            store=True,
-        )
+            "text": {"format": {"type": "text"}},
+            "stream": False,
+            "store": True,
+        }
+        
+        # Add reasoning effort if configured
+        if config.transcription_effort:
+            request_kwargs["reasoning"] = {"effort": config.transcription_effort}
+            
+        response = self._client.responses.create(**request_kwargs)
 
         raw = extract_output_text(response)
         try:

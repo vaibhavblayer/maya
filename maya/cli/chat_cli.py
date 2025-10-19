@@ -3,28 +3,61 @@
 from __future__ import annotations
 
 import json
-import os
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import List, Optional
 
 import click
-import re
 from openai import OpenAIError
 
 from maya.core import repository, schemas
 from maya.core.db import session_scope
 from maya.cli.display import display_problems
 from maya.cli.tool_utils import (
-    tool_create_dpp,
-    tool_generate_derived,
-    tool_get_problems,
-    tool_review_problem,
     execute_privileged_command,
     build_ingest_args,
+    normalize_ingest_payload,
 )
+from maya.agentic.agent import invoke_agent_tool
 
 LOG_DIR = Path.home() / ".maya" / "logs"
+MAX_HISTORY = 10
+
+PLANNER_PROMPT = """
+You are Maya's planner. Convert the conversation into structured tool actions.
+Always return strict JSON like {"tool": <tool_name>, "payload": { ... }}.
+Valid tools: get_problems, generate_derived, generate_variants, create_dpp, review_problem, get_statistics, ingest.
+
+STATISTICS TOOL:
+For database analytics questions like "how many problems", "statistics", "breakdown by subject/topic/difficulty", use get_statistics:
+- type: "overview" (general stats), "subjects" (by subject), "topics" (by topic), "difficulty" (by difficulty), "variants" (variant analysis)
+- subject: optional filter ("physics", "math", "biology")  
+- detailed: true for more details
+- limit: max items to return (for topics)
+
+Examples:
+- "How many problems?" -> {"tool": "get_statistics", "payload": {"type": "overview"}}
+- "Show subject breakdown" -> {"tool": "get_statistics", "payload": {"type": "subjects"}}
+- "Physics topics" -> {"tool": "get_statistics", "payload": {"type": "topics", "subject": "physics"}}
+
+If the user requests an ingest or other privileged action, return tool 'ingest' with the appropriate payload; the assistant will handle confirmation/queueing.
+Defaults you may assume when the user does not specify:
+  - subject: "physics"
+  - limit: 5
+  - order: newest first (created_at desc)
+  - topics: [] (no filter)
+Only ask for clarification if an essential field is truly missing.
+If the user says "last N" interpret as limit N with newest order.
+Carry conversation context when generating payloads.
+If user greets, respond with {"tool": "noop", "message": "..."}.
+For ingest you may include keys image, tex, subject, chapter, topics (array), tags (array), difficulty (int), id_template, generate (array).
+For get_problems you may include optional fields display (table/json/meta/ids) and columns (array of column names).
+For generate_derived include problem_id (or base_problem_ref), to_type, and any optional keys like use_llm, model, review, prompt_version.
+For generate_variants include problem_id (or base_problem_ref), variant_strategy (data_change/context_change/concept_change/context_and_data/concept_calculus), variant_count (default 1, prefer <=5 unless the user insists), and optional keys notes/model/id_template.
+For ingest, when the user provides file paths with digits (e.g. Problem_1.png), convert them to image_template/tex_template by replacing digits with {n} and infer range when start/end numbers are mentioned.
+When the user references "the last problem" or similar, set "base_problem_ref": "most_recent_fetched" instead of repeating the ID.
+Ensure payloads match manifest schemas and reuse context gathered earlier.
+"""
 
 
 def _log_chat_event(event_type: str, data: dict) -> None:
@@ -52,36 +85,17 @@ def register_chat_command(cli):
     @click.option("--model", default="gpt-5-mini", show_default=True, help="OpenAI model used for instruction planning.")
     @click.option("--reset-engine", "reset_engine_flag", is_flag=True, help="Reload engine before starting conversation.")
     def chat(model: str, reset_engine_flag: bool) -> None:
-        from .main import _ensure_engine  # lazy import to avoid circular
+        from .commands.database import _ensure_engine  # lazy import to avoid circular
         from maya.core.db import init_db as _init_db
 
         _ensure_engine(reset_engine_flag)
         _init_db()
 
         try:
-            from maya.cli.main import OpenAI
+            from openai import OpenAI
             client = OpenAI()
         except OpenAIError as exc:
             raise click.ClickException("OpenAI API key missing; set OPENAI_API_KEY before using chat.") from exc
-
-        planner_prompt = (
-            "You are Maya's planner. Convert the conversation into structured tool actions.\n"
-            'Always return strict JSON like {"tool": <tool_name>, "payload": { ... }}.\n'
-            "Valid tools: get_problems, generate_derived, create_dpp, review_problem, ingest.\n"
-            "If the user requests an ingest or other privileged action, return tool 'ingest' with the appropriate payload; the assistant will handle confirmation/queueing.\n"
-            "Defaults you may assume when the user does not specify:\n"
-            '  - subject: "physics"\n'
-            "  - limit: 5\n"
-            "  - order: newest first (created_at desc)\n"
-            "  - topics: [] (no filter)\n"
-            "Only ask for clarification if an essential field is truly missing.\n"
-            'If the user says "last N" interpret as limit N with newest order.\n'
-            "Carry conversation context when generating payloads.\n"
-            'If user greets, respond with {"tool": "noop", "message": "..."}.\n'
-            "For ingest you may include keys image, tex, subject, chapter, topics (array), tags (array), difficulty (int), id_template, generate (array).\n"
-            "For get_problems you may include optional fields display (table/json/meta/ids) and columns (array of column names).\n"
-            "Ensure payloads match manifest schemas and use previous user answers when available."
-        )
 
         click.secho("Maya chat ready. Type 'exit' to quit.", fg="green")
         history: list[dict] = []
@@ -89,6 +103,22 @@ def register_chat_command(cli):
         pending_question: Optional[str] = None
         pending_privileged: Optional[dict] = None
         last_user_message: str = ""
+
+        def _apply_problem_reference(payload_for_tool: dict) -> bool:
+            base_ref = payload_for_tool.pop("base_problem_ref", None)
+            if not base_ref:
+                return True
+            if base_ref == "most_recent_fetched":
+                if last_problem_ids:
+                    payload_for_tool.setdefault("problem_id", last_problem_ids[0])
+                    return True
+                click.secho("No previously fetched problems available.", fg="yellow")
+                return False
+            if base_ref in last_problem_ids:
+                payload_for_tool.setdefault("problem_id", base_ref)
+                return True
+            click.secho("I couldn't identify the referenced problem. Please specify a problem ID.", fg="yellow")
+            return False
 
         while True:
             try:
@@ -128,6 +158,11 @@ def register_chat_command(cli):
                         "privileged_queued",
                         {"command": command_name, "payload": command_payload, "id": record.id},
                     )
+                    command_line = None
+                    if command_name == "ingest":
+                        cmd_args = build_ingest_args(command_payload)
+                        command_line = "maya " + " ".join(cmd_args)
+                        click.secho(click.style("<", fg="bright_cyan") + f" Command: {command_line}", fg="cyan")
                     try:
                         output = execute_privileged_command(cli, record)
                         with session_scope() as session:
@@ -142,6 +177,8 @@ def register_chat_command(cli):
                             repo = repository.ProblemRepository(session)
                             repo.mark_privileged_executed(record.id, error=str(exc))
                             session.commit()
+                        if command_line:
+                            click.secho(click.style("<", fg="bright_red") + f" Command failed: {command_line}", fg="red")
                         click.secho(click.style("<", fg="bright_red") + f" Failed: {exc}", fg="red")
                 else:
                     click.secho("Privileged command discarded.", fg="yellow")
@@ -153,11 +190,11 @@ def register_chat_command(cli):
             pending_question = None
             _log_chat_event("user_message", {"message": user_message})
             history.append({"role": "user", "content": [{"type": "input_text", "text": user_message}]})
-            history[:] = history[-10:]
+            history[:] = history[-MAX_HISTORY:]
 
             response = client.responses.create(
                 model=model,
-                input=[{"role": "developer", "content": [{"type": "input_text", "text": planner_prompt}]}] + history,
+                input=[{"role": "developer", "content": [{"type": "input_text", "text": PLANNER_PROMPT}]}] + history,
                 text={"format": {"type": "text"}},
                 stream=False,
                 store=False,
@@ -177,7 +214,7 @@ def register_chat_command(cli):
 
             _log_chat_event("planner_output", {"tool": tool_name, "payload": payload_data, "raw": planner_raw})
             history.append({"role": "assistant", "content": [{"type": "output_text", "text": planner_raw}]})
-            history[:] = history[-10:]
+            history[:] = history[-MAX_HISTORY:]
 
             if tool_name == "noop":
                 message = planner_output.get("message", "Okay.")
@@ -191,7 +228,7 @@ def register_chat_command(cli):
                 continue
 
             if tool_name == "ingest":
-                payload_for_ingest = dict(payload_data)
+                payload_for_ingest = normalize_ingest_payload(payload_data, last_user_message)
                 if not any(payload_for_ingest.get(key) for key in ("image", "tex", "image_template", "tex_template")):
                     click.secho(
                         click.style("<", fg="bright_cyan")
@@ -200,27 +237,6 @@ def register_chat_command(cli):
                     )
                     _log_chat_event("ingest_missing_inputs", {"payload": payload_data})
                     continue
-                message_digits = re.findall(r"\d+", last_user_message)
-                if payload_for_ingest.get("image"):
-                    image_path = payload_for_ingest["image"]
-                    template = re.sub(r"\d+", "{n}", image_path)
-                    if template != image_path:
-                        payload_for_ingest.setdefault("image_template", template)
-                        payload_for_ingest.pop("image", None)
-                        match = re.search(r"(\d+)", image_path)
-                        if match:
-                            payload_for_ingest.setdefault("padding", len(match.group(1)))
-                if payload_for_ingest.get("tex"):
-                    tex_path = payload_for_ingest["tex"]
-                    template = re.sub(r"\d+", "{n}", tex_path)
-                    if template != tex_path:
-                        payload_for_ingest.setdefault("tex_template", template)
-                        payload_for_ingest.pop("tex", None)
-                        match = re.search(r"(\d+)", tex_path)
-                        if match:
-                            payload_for_ingest.setdefault("padding", len(match.group(1)))
-                if not payload_for_ingest.get("range") and len(message_digits) >= 2:
-                    payload_for_ingest["range"] = [message_digits[0], message_digits[1]]
                 pending_privileged = {"command": "ingest", "payload": payload_for_ingest}
                 click.secho(
                     "Privileged action detected (ingest). Awaiting confirmation to queue for approval.",
@@ -243,30 +259,94 @@ def register_chat_command(cli):
                         display_columns = [col.strip() for col in columns_value.split(",") if col.strip()]
                     elif isinstance(columns_value, list):
                         display_columns = [str(col) for col in columns_value]
-                    result = tool_get_problems(payload_for_tool)
+                    result = invoke_agent_tool("get_problems", payload_for_tool)
                     display_problems(result, mode=display_mode or "table", columns=display_columns)
                     last_problem_ids = [row.get("problem_id") for row in result.get("rows", []) if row.get("problem_id")]
                 elif tool_name == "generate_derived":
                     payload_for_tool = dict(payload_data)
-                    base_ref = payload_for_tool.pop("base_problem_ref", None)
-                    if base_ref == "most_recent_fetched" and last_problem_ids:
-                        payload_for_tool.setdefault("problem_id", last_problem_ids[0])
-                    elif base_ref and base_ref in last_problem_ids:
-                        payload_for_tool.setdefault("problem_id", base_ref)
-                    elif base_ref and base_ref not in last_problem_ids:
-                        click.secho("I couldn't identify the referenced problem. Please specify a problem ID.", fg="yellow")
+                    if not _apply_problem_reference(payload_for_tool):
                         continue
                     if "problem_id" not in payload_for_tool:
                         click.secho("Please specify which problem to use (problem_id).", fg="yellow")
                         continue
-                    result = tool_generate_derived(payload_for_tool)
+                    result = invoke_agent_tool("generate_derived", payload_for_tool)
                     click.echo(json.dumps(result, indent=2))
+                elif tool_name == "generate_variants":
+                    payload_for_tool = dict(payload_data)
+                    if not _apply_problem_reference(payload_for_tool):
+                        continue
+                    if "problem_id" not in payload_for_tool:
+                        click.secho("Please specify which problem to use (problem_id).", fg="yellow")
+                        continue
+                    result = invoke_agent_tool("generate_variants", payload_for_tool)
+                    click.echo(json.dumps(result, indent=2))
+                    new_ids = [
+                        entry.get("problem_id")
+                        for entry in result.get("generated", [])
+                        if isinstance(entry, dict) and entry.get("problem_id")
+                    ]
+                    if new_ids:
+                        last_problem_ids = new_ids + last_problem_ids
                 elif tool_name == "create_dpp":
-                    result = tool_create_dpp(payload_data)
+                    result = invoke_agent_tool("create_dpp", payload_data)
                     click.echo(json.dumps(result, indent=2))
                 elif tool_name == "review_problem":
-                    result = tool_review_problem(payload_data)
+                    result = invoke_agent_tool("review_problem", payload_data)
                     click.echo(json.dumps(result, indent=2))
+                elif tool_name == "get_statistics":
+                    result = invoke_agent_tool("get_statistics", payload_data)
+                    if result.get("status") == "ok":
+                        # Pretty print statistics
+                        stat_type = result.get("type", "unknown")
+                        data = result.get("data", {})
+                        
+                        if stat_type == "overview":
+                            click.secho("📊 Database Overview", fg="cyan", bold=True)
+                            click.echo(f"Total Problems: {data.get('total_problems', 0)}")
+                            click.echo(f"Derived Problems: {data.get('derived_problems', 0)}")
+                            click.echo(f"Variants: {data.get('variants', 0)}")
+                            
+                            subjects = data.get('subjects', {})
+                            if subjects:
+                                click.echo("\nBy Subject:")
+                                for subject, count in subjects.items():
+                                    click.echo(f"  {subject.title()}: {count}")
+                                    
+                        elif stat_type == "subjects":
+                            click.secho("📚 Subject Breakdown", fg="cyan", bold=True)
+                            for subject, stats in data.items():
+                                click.echo(f"\n{subject.title()}:")
+                                click.echo(f"  Total: {stats.get('total', 0)}")
+                                click.echo(f"  Derived: {stats.get('derived_problems', 0)}")
+                                diff_dist = stats.get('difficulty_distribution', {})
+                                if diff_dist:
+                                    click.echo(f"  Difficulty: Easy: {diff_dist.get(1, 0)}, Medium: {diff_dist.get(2, 0)}, Hard: {diff_dist.get(3, 0)}")
+                                    
+                        elif stat_type == "topics":
+                            click.secho("🏷️ Topic Analysis", fg="cyan", bold=True)
+                            for topic, info in data.items():
+                                count = info.get('count', 0) if isinstance(info, dict) else info
+                                click.echo(f"  {topic}: {count}")
+                                
+                        elif stat_type == "difficulty":
+                            click.secho("📈 Difficulty Distribution", fg="cyan", bold=True)
+                            dist = data.get('difficulty_distribution', {})
+                            click.echo(f"Easy (1): {dist.get(1, 0)}")
+                            click.echo(f"Medium (2): {dist.get(2, 0)}")
+                            click.echo(f"Hard (3): {dist.get(3, 0)}")
+                            without = data.get('without_difficulty', 0)
+                            if without > 0:
+                                click.echo(f"No difficulty set: {without}")
+                                
+                        elif stat_type == "variants":
+                            click.secho("🔄 Variant Analysis", fg="cyan", bold=True)
+                            click.echo(f"Total Variants: {data.get('total_variants', 0)}")
+                            click.echo(f"Problems with Variants: {data.get('problems_with_variants', 0)}")
+                            
+                        else:
+                            click.echo(json.dumps(result, indent=2))
+                    else:
+                        click.secho(f"Statistics error: {result.get('message', 'Unknown error')}", fg="red")
                 else:
                     click.secho(f"Planner selected unsupported tool: {tool_name}", fg="red")
                     continue

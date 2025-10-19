@@ -182,6 +182,25 @@ class ProblemRepository:
         problem.alternate_solutions.append(alt)
         return alt
 
+    def add_variant_relation(
+        self,
+        parent_problem_id: str,
+        child_problem_id: str,
+        relation_type: str,
+    ) -> models.ProblemVariant:
+        parent = self._session.get(models.Problem, parent_problem_id)
+        child = self._session.get(models.Problem, child_problem_id)
+        if not parent or not child:
+            missing = parent_problem_id if not parent else child_problem_id
+            raise ProblemNotFoundError(missing)
+        variant = models.ProblemVariant(
+            parent_problem_id=parent_problem_id,
+            child_problem_id=child_problem_id,
+            relation_type=relation_type,
+        )
+        self._session.add(variant)
+        return variant
+
     def next_derived_version(
         self, problem_id: str, derived_type: schemas.ProblemFormType
     ) -> int:

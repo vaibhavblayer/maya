@@ -1,0 +1,14 @@
+{
+  "demo_content/src/src_tex/problem_9.tex": {
+    "file_path": "demo_content/src/src_tex/problem_9.tex",
+    "file_hash": "3e30e56fcd97e41a7ba3036ab12f26cd",
+    "state": "extracting",
+    "created_at": "2025-10-18T17:27:02.777524",
+    "updated_at": "2025-10-18T17:27:02.777524",
+    "problem_id": null,
+    "error_message": null,
+    "processing_time": 0.0,
+    "llm_calls": 0,
+    "tokens_used": 0
+  }
+}

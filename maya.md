@@ -168,27 +168,80 @@ maya variant promote --id phy_y
 
 ### Manifest Overview
 
-Located in `mcp_server/manifest.json`.
-Defines tools:
+- Manifest lives at `manifest.json` in the repository root. It exposes the same tools the CLI provides via `maya tool …`.
+- Tools available to MCP/agents today:
+  * `get_problems` — filters canonical problems (subject/topics/difficulty/order) and returns metadata + LaTeX.
+  * `generate_derived` — records or LLM-generates a derived form (`mcq_single`, `integer_type`, etc.).
+  * `create_dpp` — builds a LaTeX/JSON practice set on disk.
+  * `generate_variants` — produces canonical variants (data/context/concept changes) and links them.
+  * `review_problem` — accepts/rejects derived versions.
+- Each tool’s JSON schema mirrors the Click flags; default assumptions (subject=physics, limit=5, etc.) are encoded in the schema defaults.
+- Entry point is CLI-based (`maya` command), so MCP hosts spawn subprocesses that pass JSON to stdin (just like `maya tool <name> --json`).
 
-* `get_problems` — fetch by filters (subject, topic, difficulty).
-* `create_dpp` — build DPP sets.
-* `generate_derived` — generate new derived questions (either by passing a JSON payload or by invoking the LLM using the new orchestration stack).
+### Example Tool Calls
 
-### Example JSON
+Fetch latest physics problems as JSON rows:
+
+```json
+{
+  "tool": "get_problems",
+  "input": {
+    "subject": "physics",
+    "limit": 5,
+    "display": "json"
+  }
+}
+```
+
+Generate a reviewed multiple-choice derivation (bypassing the LLM with a payload):
 
 ```json
 {
   "tool": "generate_derived",
   "input": {
-    "problem_id": "phy_xx",
+    "problem_id": "phy_demo",
     "to_type": "mcq_single",
+    "use_llm": false,
+    "payload": {
+      "stem": "Converted stem",
+      "options": {"A": "1", "B": "2", "C": "3", "D": "4"},
+      "answer": "A",
+      "solution": "Reasoning"
+    },
     "review": true
   }
 }
 ```
 
-Adapters in `mcp_server/adapters.py` translate these to CLI subprocesses or direct function calls.
+Create five numerical variants by tweaking data only:
+
+```json
+{
+  "tool": "generate_variants",
+  "input": {
+    "problem_id": "phy_demo",
+    "variant_strategy": "data_change",
+    "variant_count": 5,
+    "id_template": "{prefix}_variant_{n}"
+  }
+}
+```
+
+All manifest schemas are validated in `tests/test_manifest_tools.py`, and agent runtimes should follow the same JSON shapes when invoking tools.
+
+### OpenAI Agent SDK
+
+*Python helper:* `maya.agentic.agent` keeps the MCP manifest and agent metadata in sync. Use it to expose Maya to the Agent SDK without duplicating schemas.
+
+```python
+from openai import OpenAI
+from maya.agentic.agent import build_agent_config
+
+client = OpenAI()
+agent = client.agents.create(**build_agent_config(model="gpt-5-mini"))
+```
+
+The module also provides `invoke_agent_tool(name, arguments)` so tests (see `tests/test_agentic.py`) and custom runners can execute the same functions the agent would call. This keeps CLI, MCP, and agent automation aligned.
 
 ---
 
@@ -259,7 +312,7 @@ Output JSON:
 2. Add base problem with `maya add`.
 3. Generate derived problems (MCQ, integer, etc.) using either:
    * `maya generate derived <id> --to mcq_single --payload-file response.json`
-   * `maya generate derived <id> --to mcq_single --use-llm --model gpt-5.1-mini`
+   * `maya generate derived <id> --to mcq_single --use-llm --model gpt-5-mini`
 4. Use `--review` to approve and commit.
 5. Assemble DPP with `maya create-dpp`.
 6. Expose via MCP for agentic automation.

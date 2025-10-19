@@ -11,7 +11,9 @@ from .display import display_problems
 from .tool_utils import (
     tool_create_dpp,
     tool_generate_derived,
+    tool_generate_variants,
     tool_get_problems,
+    tool_get_statistics,
     tool_review_problem,
 )
 
@@ -21,7 +23,8 @@ def register_tool_command(cli):
         "tool",
         help=(
             "Execute one of Maya's manifest tools. TOOL_NAME must be one of: "
-            "get_problems, generate_derived, create_dpp, review_problem. "
+            "get_problems, generate_derived, create_dpp, review_problem, "
+            "generate_variants, get_statistics. "
             "Provide JSON input via stdin or --input."
         ),
     )
@@ -52,6 +55,10 @@ def register_tool_command(cli):
             result = tool_create_dpp(payload)
         elif name == "review_problem":
             result = tool_review_problem(payload)
+        elif name == "generate_variants":
+            result = tool_generate_variants(payload)
+        elif name == "get_statistics":
+            result = tool_get_statistics(payload)
         else:
             raise click.ClickException(f"Unknown tool: {tool_name}")
 

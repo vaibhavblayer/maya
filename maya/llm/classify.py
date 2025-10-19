@@ -45,11 +45,22 @@ def _all_topics() -> List[str]:
 
 def classify_image(
     image_path: str,
-    model: str,
-    allowed_types: List[str],
+    model: Optional[str] = None,
+    allowed_types: Optional[List[str]] = None,
     *,
-    reasoning_effort: Optional[str] = "medium",
+    reasoning_effort: Optional[str] = None,
 ) -> Tuple[Dict[str, object], Dict[str, int]]:
+    # Use config defaults if not provided
+    if model is None:
+        from maya.core.config import get_llm_config
+        config = get_llm_config()
+        model = config.classification_model
+        if reasoning_effort is None:
+            reasoning_effort = config.classification_effort
+    
+    if allowed_types is None:
+        allowed_types = ["mcq_single", "mcq_multi", "integer_type", "subjective", "assertion_reason", "match_type"]
+    
     client = OpenAI()
     data_url = make_data_url(image_path)
 

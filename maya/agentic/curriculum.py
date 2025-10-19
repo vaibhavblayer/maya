@@ -448,10 +448,105 @@ def validate_selection(chapter: str, topics: Iterable[str]) -> Tuple[bool, List[
     - Valid if `chapter` exists and all `topics` appear under that chapter.
     - Returns a list of any missing topics.
     """
+    if not chapter:
+        return False, ["Chapter cannot be empty"]
+        
     allowed = set(CURRICULUM.get(chapter, []))
+    if not allowed:
+        return False, [f"Unknown chapter: {chapter}"]
+        
     req = list(topics)
     missing = [t for t in req if t not in allowed]
-    return (chapter in CURRICULUM) and (len(missing) == 0), missing
+    return len(missing) == 0, missing
+
+
+def find_chapters_for_topic(topic: str) -> List[str]:
+    """Find all chapters that contain the given topic.
+    
+    Args:
+        topic: Topic to search for
+        
+    Returns:
+        List of chapter names containing the topic
+    """
+    matching_chapters = []
+    topic_lower = topic.lower()
+    
+    for chapter, chapter_topics in CURRICULUM.items():
+        for chapter_topic in chapter_topics:
+            if topic_lower in chapter_topic.lower():
+                matching_chapters.append(chapter)
+                break
+                
+    return matching_chapters
+
+
+def get_related_topics(chapter: str, topic: str, max_results: int = 5) -> List[str]:
+    """Get topics related to the given topic within the same chapter.
+    
+    Args:
+        chapter: Chapter name
+        topic: Base topic
+        max_results: Maximum number of related topics to return
+        
+    Returns:
+        List of related topic names
+    """
+    chapter_topics = CURRICULUM.get(chapter, [])
+    if not chapter_topics or topic not in chapter_topics:
+        return []
+        
+    # Simple relatedness based on shared keywords
+    topic_words = set(topic.lower().split())
+    related = []
+    
+    for other_topic in chapter_topics:
+        if other_topic == topic:
+            continue
+            
+        other_words = set(other_topic.lower().split())
+        if topic_words & other_words:  # Has shared words
+            related.append(other_topic)
+            
+    return related[:max_results]
+
+
+def suggest_topics_for_chapter(chapter: str, difficulty_keywords: List[str] = None) -> List[str]:
+    """Suggest topics for a chapter based on difficulty or other criteria.
+    
+    Args:
+        chapter: Chapter name
+        difficulty_keywords: Keywords indicating difficulty level
+        
+    Returns:
+        List of suggested topics
+    """
+    chapter_topics = CURRICULUM.get(chapter, [])
+    if not chapter_topics:
+        return []
+        
+    if not difficulty_keywords:
+        return chapter_topics[:5]  # Return first 5 as basic topics
+        
+    # Filter topics based on difficulty keywords
+    difficulty_words = [word.lower() for word in difficulty_keywords]
+    suggested = []
+    
+    for topic in chapter_topics:
+        topic_lower = topic.lower()
+        # Basic topics typically have simpler names
+        if any(word in topic_lower for word in ["basic", "simple", "fundamental", "definition"]):
+            if "easy" in difficulty_words or "basic" in difficulty_words:
+                suggested.append(topic)
+        # Advanced topics have complex terms
+        elif any(word in topic_lower for word in ["theorem", "principle", "law", "equation"]):
+            if "hard" in difficulty_words or "advanced" in difficulty_words:
+                suggested.append(topic)
+        else:
+            if "medium" in difficulty_words:
+                suggested.append(topic)
+                
+    return suggested[:10]
 
 
 def format_for_prompt() -> str:

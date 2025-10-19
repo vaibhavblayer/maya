@@ -155,7 +155,7 @@ def _response_to_payload(derived_type: schemas.ProblemFormType, response_text: s
 class DerivedGenerator:
     """Generate and persist derived problems using the LLM stack."""
 
-    def __init__(self, model: str = "gpt-5.1-mini"):
+    def __init__(self, model: str = "gpt-5-mini"):
         self._client = get_openai_client()
         self._model = model
 

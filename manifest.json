@@ -1,7 +1,7 @@
 {
   "name": "maya_mcp_server",
   "version": "1.0.0",
-  "description": "MCP manifest for Maya CLI — AI-assisted question generation and management system.",
+  "description": "MCP manifest for Maya CLI \u2014 AI-assisted question generation and management system.",
   "tools": [
     {
       "name": "get_problems",
@@ -9,28 +9,139 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "subject": {"type": "string"},
-          "topics": {"type": "array", "items": {"type": "string"}},
-          "difficulty_min": {"type": "number"},
-          "difficulty_max": {"type": "number"},
-          "limit": {"type": "integer", "default": 10}
+          "subject": {
+            "type": "string",
+            "description": "One of physics, math, biology. Defaults to physics."
+          },
+          "topics": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "difficulty_min": {
+            "type": "integer"
+          },
+          "difficulty_max": {
+            "type": "integer"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 5
+          },
+          "order": {
+            "type": "string",
+            "enum": [
+              "created_at_desc",
+              "created_at_asc",
+              "newest",
+              "oldest",
+              "asc",
+              "desc"
+            ]
+          },
+          "display": {
+            "type": "string",
+            "enum": [
+              "table",
+              "json",
+              "meta",
+              "ids",
+              "full"
+            ],
+            "description": "Controls CLI presentation; MCP callers typically use json."
+          },
+          "columns": {
+            "type": [
+              "array",
+              "string"
+            ],
+            "description": "Optional subset of columns when display is table/full.",
+            "items": {
+              "type": "string"
+            }
+          }
         },
         "required": []
       },
       "output_schema": {
-        "type": "array",
-        "items": {
-          "type": "object",
-          "properties": {
-            "problem_id": {"type": "string"},
-            "subject": {"type": "string"},
-            "chapter": {"type": ["string", "null"]},
-            "topics": {"type": "array", "items": {"type": "string"}},
-            "difficulty": {"type": ["integer", "null"]},
-            "problem_text": {"type": "string"},
-            "type": {"type": "string"}
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "problem_id": {
+                  "type": "string"
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "chapter": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "topics": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "topics_summary": {
+                  "type": "string"
+                },
+                "topics_count": {
+                  "type": "integer"
+                },
+                "difficulty": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "problem_text": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "created_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                }
+              }
+            }
+          },
+          "total": {
+            "type": "integer"
+          },
+          "returned": {
+            "type": "integer"
+          },
+          "limit": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "truncated": {
+            "type": "boolean"
           }
-        }
+        },
+        "required": [
+          "rows",
+          "total",
+          "returned",
+          "truncated"
+        ]
       }
     },
     {
@@ -39,27 +150,99 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "problem_id": {"type": "string"},
-          "to_type": {"type": "string", "enum": ["mcq_single", "mcq_multi", "integer_type", "subjective_type", "match_type", "assertion_reason"]},
-          "use_llm": {"type": "boolean", "default": true},
-          "model": {"type": "string", "default": "gpt-5.1-mini"},
-          "payload": {"type": "object", "description": "Optional JSON payload to store instead of invoking the LLM."},
-          "prompt_version": {"type": "string"},
-          "review_notes": {"type": "string"}
+          "problem_id": {
+            "type": "string"
+          },
+          "to_type": {
+            "type": "string",
+            "enum": [
+              "mcq_single",
+              "mcq_multi",
+              "integer_type",
+              "subjective_type",
+              "match_type",
+              "assertion_reason"
+            ]
+          },
+          "use_llm": {
+            "type": "boolean",
+            "default": true
+          },
+          "model": {
+            "type": "string",
+            "default": "gpt-5-mini"
+          },
+          "payload": {
+            "type": "object",
+            "description": "Persist a derived payload directly (required when use_llm=false).",
+            "properties": {
+              "stem": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "options": {
+                "type": [
+                  "object",
+                  "array",
+                  "null"
+                ]
+              },
+              "answer": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "solution": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "metadata": {
+                "type": "object"
+              }
+            }
+          },
+          "prompt_version": {
+            "type": "string"
+          },
+          "review_notes": {
+            "type": "string"
+          },
+          "review": {
+            "type": "boolean",
+            "description": "If true, recorded status becomes accepted instead of draft."
+          }
         },
-        "required": ["problem_id", "to_type"]
+        "required": [
+          "problem_id",
+          "to_type"
+        ]
       },
       "output_schema": {
         "type": "object",
         "properties": {
-          "status": {"type": "string"},
-          "version": {"type": "integer"},
+          "status": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
           "token_usage": {
             "type": "object",
             "properties": {
-              "input_tokens": {"type": "integer"},
-              "output_tokens": {"type": "integer"},
-              "total_tokens": {"type": "integer"}
+              "input_tokens": {
+                "type": "integer"
+              },
+              "output_tokens": {
+                "type": "integer"
+              },
+              "total_tokens": {
+                "type": "integer"
+              }
             }
           }
         }
@@ -71,19 +254,274 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "topics": {"type": "array", "items": {"type": "string"}},
-          "count": {"type": "integer"},
-          "difficulty_max": {"type": "integer"},
-          "format": {"type": "string", "enum": ["latex", "pdf", "json"], "default": "latex"},
-          "output": {"type": "string"}
+          "topics": {
+            "type": [
+              "array",
+              "string",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Optional topic filters; omit or empty for all topics."
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Number of problems to include (defaults to 5 when omitted)."
+          },
+          "difficulty_max": {
+            "type": "integer"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "structured",
+              "simple", 
+              "latex",
+              "json",
+              "dpp"
+            ],
+            "default": "structured",
+            "description": "Output format: 'structured' creates organized directory, 'simple' creates single LaTeX file, 'json' creates JSON data"
+          },
+          "include_solutions": {
+            "type": "boolean",
+            "default": true,
+            "description": "Whether to include detailed solutions in the DPP"
+          },
+          "include_answer_key": {
+            "type": "boolean", 
+            "default": true,
+            "description": "Whether to create a separate answer key file"
+          },
+          "title": {
+            "type": "string",
+            "default": "Daily Practice Problems",
+            "description": "Title for the DPP document"
+          },
+          "subject": {
+            "type": "string",
+            "default": "Physics",
+            "description": "Subject area for the DPP"
+          },
+          "output": {
+            "type": "string",
+            "description": "Filesystem path for the output artifact."
+          }
         },
-        "required": ["topics", "count"]
+        "required": []
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "output_path": {
+            "type": "string",
+            "description": "Main output path (directory for structured format, file for others)"
+          },
+          "main_file": {
+            "type": ["string", "null"],
+            "description": "Path to main LaTeX file (structured format only)"
+          },
+          "answer_key_file": {
+            "type": ["string", "null"],
+            "description": "Path to answer key file (structured format only)"
+          },
+          "total_problems": {
+            "type": ["integer", "null"],
+            "description": "Total number of problems included"
+          },
+          "files_created": {
+            "type": ["object", "null"],
+            "description": "Summary of files created (structured format only)",
+            "properties": {
+              "main_file": {"type": "string"},
+              "answer_key": {"type": "string"},
+              "problem_files": {"type": "integer"},
+              "summary_files": {"type": "integer"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "generate_variants",
+      "description": "Generate and store canonical variants of an existing problem using LLM prompts.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "problem_id": {
+            "type": "string"
+          },
+          "variant_strategy": {
+            "type": "string",
+            "enum": [
+              "data_change",
+              "numerical",
+              "numerical_change",
+              "context_change",
+              "contextual",
+              "concept_change",
+              "conceptual",
+              "context_and_data",
+              "mixed_change",
+              "concept_calculus",
+              "calculus_concept"
+            ]
+          },
+          "strategy": {
+            "type": "string",
+            "enum": [
+              "data_change",
+              "numerical",
+              "numerical_change",
+              "context_change",
+              "contextual",
+              "concept_change",
+              "conceptual",
+              "context_and_data",
+              "mixed_change",
+              "concept_calculus",
+              "calculus_concept"
+            ],
+            "description": "Alias for variant_strategy."
+          },
+          "variant_count": {
+            "type": "integer",
+            "default": 1,
+            "minimum": 1,
+            "maximum": 10
+          },
+          "notes": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "id_template": {
+            "type": "string"
+          },
+          "created_by": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "problem_id"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "parent_problem_id": {
+            "type": "string"
+          },
+          "strategy": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "generated": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "problem_id": {
+                  "type": "string"
+                },
+                "relation_type": {
+                  "type": "string"
+                },
+                "token_usage": {
+                  "type": "object",
+                  "properties": {
+                    "input_tokens": {
+                      "type": "integer"
+                    },
+                    "output_tokens": {
+                      "type": "integer"
+                    },
+                    "total_tokens": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "total_usage": {
+            "type": "object",
+            "properties": {
+              "input_tokens": {
+                "type": "integer"
+              },
+              "output_tokens": {
+                "type": "integer"
+              },
+              "total_tokens": {
+                "type": "integer"
+              }
+            }
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "get_statistics",
+      "description": "Get database statistics and analytics including counts by subject, topic, difficulty, and variants",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["overview", "subjects", "topics", "difficulty", "variants"],
+            "default": "overview",
+            "description": "Type of statistics to retrieve"
+          },
+          "subject": {
+            "type": "string",
+            "enum": ["physics", "math", "biology"],
+            "description": "Optional subject filter"
+          },
+          "detailed": {
+            "type": "boolean",
+            "default": false,
+            "description": "Include detailed breakdown"
+          },
+          "limit": {
+            "type": "integer",
+            "default": 20,
+            "description": "Maximum number of items to return (for topics)"
+          }
+        }
       },
       "output_schema": {
         "type": "object",
         "properties": {
           "status": {"type": "string"},
-          "output_path": {"type": "string"}
+          "type": {"type": "string"},
+          "data": {
+            "type": "object",
+            "description": "Statistics data structure varies by type"
+          }
         }
       }
     },
@@ -93,19 +531,52 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "problem_id": {"type": "string"},
-          "target": {"type": "string", "enum": ["solution", "derived"]},
-          "version": {"type": "integer"},
-          "decision": {"type": "string", "enum": ["accept", "reject"]},
-          "derived_type": {"type": "string", "enum": ["mcq_single", "mcq_multi", "integer_type", "subjective_type", "match_type", "assertion_reason"]}
+          "problem_id": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string",
+            "enum": [
+              "solution",
+              "derived"
+            ]
+          },
+          "version": {
+            "type": "integer"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "accept",
+              "reject"
+            ]
+          },
+          "derived_type": {
+            "type": "string",
+            "enum": [
+              "mcq_single",
+              "mcq_multi",
+              "integer_type",
+              "subjective_type",
+              "match_type",
+              "assertion_reason"
+            ]
+          }
         },
-        "required": ["problem_id", "decision"]
+        "required": [
+          "problem_id",
+          "decision"
+        ]
       },
       "output_schema": {
         "type": "object",
         "properties": {
-          "status": {"type": "string"},
-          "updated_version": {"type": "integer"}
+          "status": {
+            "type": "string"
+          },
+          "updated_version": {
+            "type": "integer"
+          }
         }
       }
     }

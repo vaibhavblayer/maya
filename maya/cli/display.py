@@ -15,6 +15,7 @@ COLUMN_ALIASES = {
     "id": "problem_id",
     "problem": "problem_text",
     "statement": "problem_text",
+    "title": "problem_text",
     "chapter": "chapter",
     "topics": "topics_summary",
     "topics_summary": "topics_summary",
