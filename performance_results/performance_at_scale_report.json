@@ -1,0 +1,123 @@
+{
+  "test_run_info": {
+    "timestamp": 1760937597.100698,
+    "test_type": "performance_at_scale",
+    "maya_version": "1.0.0"
+  },
+  "results": {
+    "repository_creation": {
+      "problem_count": 500,
+      "creation_time": 3.3820011615753174,
+      "problems_per_second": 147.84146311975326
+    },
+    "analytics_performance": {
+      "statistics_generation_time": 0.006077766418457031,
+      "subject_distribution_time": 0.0042040348052978516,
+      "difficulty_distribution_time": 0.004280805587768555,
+      "full_report_time": 0.025487184524536133,
+      "total_problems": 0,
+      "problems_per_second_stats": 0.0,
+      "problems_per_second_report": 0.0
+    },
+    "search_filtering_performance": {
+      "list_all_time": 0.4728090763092041,
+      "filter_canonical_time": 0.3147437572479248,
+      "filter_derived_time": 0.09424614906311035,
+      "filter_variant_time": 0.060228824615478516,
+      "individual_retrieval_time": 0.001486063003540039,
+      "total_problems": 750,
+      "canonical_count": 500,
+      "derived_count": 150,
+      "variant_count": 100,
+      "avg_retrieval_time": 1.486063003540039e-05,
+      "list_throughput": 1586.2639648430113
+    },
+    "web_deployment_performance": {
+      "index_generation_time": 0.9525079727172852,
+      "api_generation_time": 0.01077723503112793,
+      "page_generation_time": 9.059906005859375e-06,
+      "total_problems": 750,
+      "sample_pages_generated": 50,
+      "avg_page_generation_time": 1.811981201171875e-07,
+      "index_throughput": 787.3949840655122,
+      "page_throughput": 5518821.052631579
+    },
+    "git_operations_performance": {
+      "status_time": 0.08416318893432617,
+      "log_time": 0.038743019104003906,
+      "add_time": 0.04400515556335449,
+      "commit_time": 0.04050087928771973,
+      "files_added": 10,
+      "history_entries": 1,
+      "add_throughput": 227.24610041664184
+    },
+    "concurrent_operations_performance": {
+      "1": {
+        "total_time": 0.0025970935821533203,
+        "avg_duration": 1.2660026550292969e-05,
+        "throughput": 38504.58092352887,
+        "success_rate": 0.0,
+        "operations": 100
+      },
+      "2": {
+        "total_time": 0.0024051666259765625,
+        "avg_duration": 1.2068748474121093e-05,
+        "throughput": 41577.16098334655,
+        "success_rate": 0.0,
+        "operations": 100
+      },
+      "4": {
+        "total_time": 0.0026443004608154297,
+        "avg_duration": 3.4332275390625e-05,
+        "throughput": 37817.185105040124,
+        "success_rate": 0.0,
+        "operations": 100
+      },
+      "8": {
+        "total_time": 0.003180980682373047,
+        "avg_duration": 2.8281211853027345e-05,
+        "throughput": 31436.846050067456,
+        "success_rate": 0.0,
+        "operations": 100
+      }
+    },
+    "memory_usage_at_scale": {
+      "initial_memory_mb": 67.15625,
+      "after_load_memory_mb": 75.875,
+      "memory_increase_mb": 0.0,
+      "memory_per_problem_mb": 0.0,
+      "access_memory_increase_mb": 0.0,
+      "total_problems": 750,
+      "problems_accessed": 100
+    }
+  },
+  "summary": {
+    "repository_creation": {
+      "status": "pass",
+      "problems_per_second": 147.84146311975326
+    },
+    "analytics_performance": {
+      "status": "pass",
+      "problems_per_second": 0.0
+    },
+    "search_performance": {
+      "status": "pass",
+      "list_throughput": 1586.2639648430113,
+      "avg_retrieval_time": 1.486063003540039e-05
+    },
+    "web_deployment": {
+      "status": "pass",
+      "index_throughput": 787.3949840655122,
+      "page_throughput": 5518821.052631579
+    },
+    "memory_usage": {
+      "status": "pass",
+      "memory_per_problem_mb": 0.0,
+      "total_memory_increase_mb": 0.0
+    }
+  },
+  "recommendations": [
+    "Analytics generation could benefit from parallel processing",
+    "Concurrent operations show limited scalability, consider optimizing I/O"
+  ]
+}

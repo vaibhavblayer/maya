@@ -14,9 +14,11 @@ from enum import Enum
 import click
 from maya.ai_tools import DerivedGenerator
 from maya.ai_tools.transcribe import ImageTranscriber
-from maya.core import models, repository, schemas
+from maya.core import repository, schemas
 from maya.core.config import get_llm_config
-# Removed SQLite dependency - using Git-based storage
+from maya.core.storage.git_integration import GitError
+from maya.core.storage.git_problem_repository import GitProblemNotFoundError
+# Using Git-based storage for all operations
 from maya.llm.classify import classify_image
 
 
@@ -454,8 +456,10 @@ Requirements:
             
             return problem_id
             
+        except (GitError, GitProblemNotFoundError) as e:
+            raise Exception(f"Git repository error while processing problem: {e}") from e
         except Exception as e:
-            raise Exception(f"Failed to process problem: {e}")
+            raise Exception(f"Failed to process problem: {e}") from e
             
     def _create_problem_record(
         self,
@@ -465,7 +469,7 @@ Requirements:
         source_file: Path,
         problem_index: int
     ) -> str:
-        """Create and save problem record to database."""
+        """Create and save problem record to Git repository."""
         
         # Generate problem ID
         subject = basic_info.get("subject", "Physics").lower()
@@ -501,8 +505,11 @@ Requirements:
         )
         
         # Save to Git repository
-        repo = repository.ProblemRepository()
-        repo.create_problem(record)
+        try:
+            repo = repository.ProblemRepository()
+            repo.create_problem(record)
+        except (GitError, GitProblemNotFoundError) as e:
+            raise Exception(f"Failed to save problem to Git repository: {e}") from e
             
         return problem_id
         
@@ -711,8 +718,10 @@ Analyze this image and return JSON with basic information:
             
             return problem_id
             
+        except (GitError, GitProblemNotFoundError) as e:
+            raise Exception(f"Git repository error while processing image: {e}") from e
         except Exception as e:
-            raise Exception(f"Failed to transcribe image: {e}")
+            raise Exception(f"Failed to transcribe image: {e}") from e
             
     def generate_derived_problems(self, problem_ids: List[str] = None) -> None:
         """Generate derived problems for processed problems."""
@@ -750,6 +759,8 @@ Analyze this image and return JSON with basic information:
                         status=schemas.DerivedProblemStatus.DRAFT,
                     )
                     click.echo(f"   ✅ {derived_type.value} v{result.version}")
+                except (GitError, GitProblemNotFoundError) as e:
+                    click.secho(f"   ❌ {derived_type.value} (Git error): {e}", fg="red")
                 except Exception as e:
                     click.secho(f"   ❌ {derived_type.value}: {e}", fg="red")
                     

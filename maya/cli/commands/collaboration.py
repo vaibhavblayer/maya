@@ -10,11 +10,11 @@ from pathlib import Path
 from typing import List, Optional
 import logging
 
-from maya.core.git_integration import GitRepository, GitError, GitConflictError
-from maya.core.conflict_resolution import ConflictResolutionManager
-from maya.core.team_workflows import TeamWorkflowManager
-from maya.core.pr_templates import PRTemplateManager
-from maya.core.git_hooks import GitHookManager
+from maya.core.storage.git_integration import GitRepository, GitError, GitConflictError
+from maya.core.collaboration.conflict_resolution import ConflictResolutionManager
+from maya.core.collaboration.team_workflows import TeamWorkflowManager
+from maya.core.collaboration.pr_templates import PRTemplateManager
+from maya.core.collaboration.git_hooks import GitHookManager
 
 logger = logging.getLogger(__name__)
 

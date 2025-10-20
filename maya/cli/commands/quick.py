@@ -20,7 +20,16 @@ def quick():
 
 @quick.command()
 def status():
-    """Show smart status with actionable suggestions."""
+    """Show smart status with actionable suggestions.
+    
+    DEPRECATED: Use 'maya status show --mode smart' instead.
+    This command will be removed in a future version.
+    """
+    # Show deprecation warning
+    click.secho("⚠️  DEPRECATED: 'maya quick status' is deprecated.", fg="yellow")
+    click.secho("   Use 'maya status show --mode smart' instead.", fg="yellow")
+    click.secho("   This command will be removed in a future version.", fg="yellow")
+    click.echo()
     current_dir = Path.cwd()
     
     # Check if Maya is initialized

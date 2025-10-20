@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Dict, List, Any, Optional
 import click
 
-from maya.core.latex_editor_helpers import LaTeXEditingAssistant, LaTeXError, LaTeXSuggestion
+from maya.core.content.latex_editor_helpers import LaTeXEditingAssistant, LaTeXError, LaTeXSuggestion
 
 
 class LaTeXLanguageServer:

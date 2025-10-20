@@ -4,7 +4,6 @@
       "command": "python",
       "args": ["-m", "maya.cli", "tool"],
       "env": {
-        "DPP_DB_PATH": "./data/problems.db",
         "MAYA_CLASSIFICATION_MODEL": "gpt-5-mini",
         "MAYA_TRANSCRIPTION_MODEL": "gpt-5", 
         "MAYA_GENERATION_MODEL": "gpt-5",
@@ -26,7 +25,6 @@
       "command": "maya",
       "args": ["tool"],
       "env": {
-        "DPP_DB_PATH": "/path/to/production/problems.db",
         "MAYA_CLASSIFICATION_MODEL": "gpt-5",
         "MAYA_TRANSCRIPTION_MODEL": "gpt-5",
         "MAYA_GENERATION_MODEL": "gpt-5",

@@ -103,13 +103,18 @@ def generate_derived(
     reset_engine_flag: bool,
     chat_mode: bool,
 ) -> None:
-    """Record or generate a derived problem for an existing canonical problem."""
-    if reset_engine_flag:
-        from maya.cli.commands.database import _ensure_engine
-        _ensure_engine(True)
-    else:
-        configure_engine()
-    _init_db()
+    """Record or generate a derived problem for an existing canonical problem.
+    
+    DEPRECATED: Use 'maya local derive' instead.
+    This command will be removed in a future version.
+    """
+    # Show deprecation warning
+    click.secho("⚠️  DEPRECATED: 'maya generate derived' is deprecated.", fg="yellow")
+    click.secho(f"   Use 'maya local derive {problem_id} --to-type {to_type}' instead.", fg="yellow")
+    click.secho("   This command will be removed in a future version.", fg="yellow")
+    click.echo()
+    # Git-based storage doesn't require database initialization
+    pass
 
     derived_type = schemas.ProblemFormType(to_type)
     status_enum = schemas.DerivedProblemStatus(status)
@@ -246,8 +251,8 @@ def generate_batch(
     chat_mode: bool,
 ) -> None:
     """Generate multiple derived problems in batch."""
-    configure_engine()
-    _init_db()
+    # Git-based storage doesn't require database initialization
+    pass
     
     if not types:
         types = ("mcq_single", "integer")  # Default types

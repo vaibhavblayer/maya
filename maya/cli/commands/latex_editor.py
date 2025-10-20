@@ -13,9 +13,9 @@ from typing import Optional, List, Dict, Any
 import yaml
 import os
 
-from maya.core.latex_templates import LaTeXTemplateEngine, TemplateContext, TemplateType
-from maya.core.latex_pipeline import LaTeXValidator, ValidationResult
-from maya.core.latex_editor_helpers import LaTeXEditingAssistant, LaTeXSnippetManager
+from maya.core.content.latex_templates import LaTeXTemplateEngine, TemplateContext, TemplateType
+from maya.core.content.latex_pipeline import LaTeXValidator, ValidationResult
+from maya.core.content.latex_editor_helpers import LaTeXEditingAssistant, LaTeXSnippetManager
 from maya.core.schemas import ProblemFormType, Subject
 
 

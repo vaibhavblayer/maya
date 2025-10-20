@@ -48,46 +48,46 @@ def tool_get_problems(payload: dict) -> dict:
 
     repo = repository.ProblemRepository()
     total = repo.count_problems(
-            subject=subject_enum,
-            topics=topics,
-            difficulty_min=difficulty_min,
-            difficulty_max=difficulty_max,
-        )
-        if desired_limit is None:
-            applied_limit = min(total, MAX_DISPLAY) if total else 0
-        else:
-            applied_limit = min(desired_limit, MAX_DISPLAY)
-        if applied_limit == 0 and total > 0:
-            applied_limit = min(total, MAX_DISPLAY)
-        raw_records = repo.list_problems(
-            subject=subject_enum,
-            topics=topics,
-            difficulty_min=difficulty_min,
-            difficulty_max=difficulty_max,
-            limit=applied_limit if applied_limit else None,
-            order=order,
-            raw=True,
-        )
+        subject=subject_enum,
+        topics=topics,
+        difficulty_min=difficulty_min,
+        difficulty_max=difficulty_max,
+    )
+    if desired_limit is None:
+        applied_limit = min(total, MAX_DISPLAY) if total else 0
+    else:
+        applied_limit = min(desired_limit, MAX_DISPLAY)
+    if applied_limit == 0 and total > 0:
+        applied_limit = min(total, MAX_DISPLAY)
+    raw_records = repo.list_problems(
+        subject=subject_enum,
+        topics=topics,
+        difficulty_min=difficulty_min,
+        difficulty_max=difficulty_max,
+        limit=applied_limit if applied_limit else None,
+        order=order,
+        raw=True,
+    )
 
-        rows = []
-        for problem in raw_records:
-            record = repository._to_problem_record(problem)  # type: ignore[attr-defined]
-            topics_list = [str(t).strip("'\" []") for t in (record.metadata.topics or []) if str(t).strip()]
-            topics_summary = ", ".join(topics_list)
-            rows.append(
-                {
-                    "problem_id": record.problem_id,
-                    "subject": record.metadata.subject.value,
-                    "chapter": record.metadata.chapter,
-                    "topics": topics_list,
-                    "topics_summary": topics_summary,
-                    "topics_count": len(topics_list),
-                    "difficulty": record.metadata.difficulty,
-                    "problem_text": record.original_form.problem_text,
-                    "type": record.original_form.type.value,
-                    "created_at": problem.created_at.isoformat() if problem.created_at else None,
-                }
-            )
+    rows = []
+    for problem in raw_records:
+        record = repository._to_problem_record(problem)  # type: ignore[attr-defined]
+        topics_list = [str(t).strip("'\" []") for t in (record.metadata.topics or []) if str(t).strip()]
+        topics_summary = ", ".join(topics_list)
+        rows.append(
+            {
+                "problem_id": record.problem_id,
+                "subject": record.metadata.subject.value,
+                "chapter": record.metadata.chapter,
+                "topics": topics_list,
+                "topics_summary": topics_summary,
+                "topics_count": len(topics_list),
+                "difficulty": record.metadata.difficulty,
+                "problem_text": record.original_form.problem_text,
+                "type": record.original_form.type.value,
+                "created_at": problem.created_at.isoformat() if problem.created_at else None,
+            }
+        )
 
     return {
         "rows": rows,
@@ -123,40 +123,40 @@ def tool_get_derived_problems(payload: dict) -> dict:
     # Get derived problems
     derived_problems = repo.list_derived_problems(problem_id, status_enum)
         
-        rows = []
-        for derived in derived_problems:
-            # Parse the payload to get problem content
-            payload_data = derived.payload if hasattr(derived, 'payload') and derived.payload else {}
-            
-            # Handle different payload structures
-            stem_text = (
-                payload_data.get("stem") or 
-                payload_data.get("question_text") or 
-                payload_data.get("problem_text") or 
-                ""
-            )
-            
-            answer_text = (
-                payload_data.get("answer") or 
-                payload_data.get("correct_answer") or 
-                payload_data.get("solution_value") or 
-                ""
-            )
-            
-            # Truncate stem for display
-            display_stem = stem_text[:100] + "..." if len(stem_text) > 100 else stem_text
-            
-            rows.append({
-                "problem_id": problem_id,
-                "derived_type": derived.derived_type or "",
-                "version": derived.version,
-                "status": derived.status or "unknown",
-                "created_at": derived.created_at.isoformat() if derived.created_at else "",
-                "stem": display_stem,
-                "answer": str(answer_text) if answer_text else "",
-                "has_solution": bool(payload_data.get("solution")),
-                "prompt_version": derived.prompt_version or ""
-            })
+    rows = []
+    for derived in derived_problems:
+        # Parse the payload to get problem content
+        payload_data = derived.payload if hasattr(derived, 'payload') and derived.payload else {}
+        
+        # Handle different payload structures
+        stem_text = (
+            payload_data.get("stem") or 
+            payload_data.get("question_text") or 
+            payload_data.get("problem_text") or 
+            ""
+        )
+        
+        answer_text = (
+            payload_data.get("answer") or 
+            payload_data.get("correct_answer") or 
+            payload_data.get("solution_value") or 
+            ""
+        )
+        
+        # Truncate stem for display
+        display_stem = stem_text[:100] + "..." if len(stem_text) > 100 else stem_text
+        
+        rows.append({
+            "problem_id": problem_id,
+            "derived_type": derived.derived_type or "",
+            "version": derived.version,
+            "status": derived.status or "unknown",
+            "created_at": derived.created_at.isoformat() if derived.created_at else "",
+            "stem": display_stem,
+            "answer": str(answer_text) if answer_text else "",
+            "has_solution": bool(payload_data.get("solution")),
+            "prompt_version": derived.prompt_version or ""
+        })
     
     return {
         "canonical_id": problem_id,
@@ -493,7 +493,6 @@ def tool_generate_variants(payload: dict) -> dict:
             )
 
             repo.create_problem(record)
-            session.flush()
             repo.add_variant_relation(problem_id, new_problem_id, relation_type)
 
             generated.append(
@@ -506,7 +505,7 @@ def tool_generate_variants(payload: dict) -> dict:
             for key in total_usage:
                 total_usage[key] += int(result.usage.get(key, 0) or 0)
 
-        session.commit()
+        # Git-based storage automatically commits changes
 
     return {
         "status": "ok",
@@ -636,15 +635,15 @@ def build_ingest_args(payload: dict) -> list[str]:
     return args
 
 
-def execute_privileged_command(cli, command: repository.models.PrivilegedCommand) -> str:  # type: ignore[attr-defined]
+def execute_privileged_command(cli, command: dict) -> str:
     runner = CliRunner()
-    if command.command_name == "ingest":
-        args = build_ingest_args(command.payload or {})
+    if command.get("command_name") == "ingest":
+        args = build_ingest_args(command.get("payload", {}))
         result = runner.invoke(cli, args, catch_exceptions=False)
         if result.exit_code != 0:
             raise click.ClickException(result.output.strip())
         return result.output.strip()
-    raise click.ClickException(f"Unsupported privileged command: {command.command_name}")
+    raise click.ClickException(f"Unsupported privileged command: {command.get('command_name')}")
 
 
 def tool_get_statistics(payload: dict) -> dict:
@@ -717,14 +716,14 @@ def _legacy_get_statistics(payload: dict) -> dict:
                 "status": "ok",
                 "type": "overview",
                 "data": {
-                        "total_problems": stats["total_problems"],
-                        "subjects": stats["by_subject"],
-                        "derived_problems": stats["derived_problems"],
-                        "variants": stats["variant_problems"]
-                    }
+                    "total_problems": stats["total_problems"],
+                    "subjects": stats["by_subject"],
+                    "derived_problems": stats["derived_problems"],
+                    "variants": stats["variant_problems"]
                 }
+            }
             
-            elif stat_type == "topics":
+        elif stat_type == "topics":
                 # Topic analysis using Git-based data
                 subject_enum = schemas.Subject(subject) if subject else None
                 problems = repo.list_problems(subject=subject_enum, raw=True)
@@ -756,8 +755,8 @@ def _legacy_get_statistics(payload: dict) -> dict:
                     "data": topic_data
                 }
             
-            else:
-                return {"status": "error", "message": f"Legacy system: Unknown statistics type: {stat_type}"}
+        else:
+            return {"status": "error", "message": f"Legacy system: Unknown statistics type: {stat_type}"}
         
     except Exception as e:
         return {"status": "error", "message": f"Legacy system error: {str(e)}"}

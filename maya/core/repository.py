@@ -7,8 +7,8 @@ from typing import Iterable, Optional, List, Dict, Any
 from pathlib import Path
 
 from maya.core import schemas
-from maya.core.git_integration import GitRepository
-from maya.core.git_problem_repository import GitProblemRepository, GitProblemNotFoundError
+from maya.core.storage.git_integration import GitRepository
+from maya.core.storage.git_problem_repository import GitProblemRepository, GitProblemNotFoundError
 
 
 class ProblemNotFoundError(Exception):

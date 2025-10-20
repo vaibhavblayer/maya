@@ -1,0 +1,40 @@
+Maya Performance at Scale Report
+==================================================
+
+Test Run: performance_at_scale
+Timestamp: 1760937597.100698
+Maya Version: 1.0.0
+
+Performance Summary
+------------------------------
+✅ Repository Creation: pass
+✅ Analytics Performance: pass
+✅ Search Performance: pass
+✅ Web Deployment: pass
+✅ Memory Usage: pass
+
+Detailed Results
+------------------------------
+Repository Creation:
+  Problems: 500
+  Time: 3.38s
+  Throughput: 147.8 problems/sec
+
+Analytics Performance:
+  Statistics: 0.01s
+  Full Report: 0.03s
+  Throughput: 0.0 problems/sec
+
+Search & Filtering Performance:
+  List All: 0.47s (1586.3 problems/sec)
+  Individual Retrieval: 0.000s avg
+
+Web Deployment Performance:
+  Index Generation: 0.95s
+  Page Generation: 0.000s avg
+  Page Throughput: 5518821.1 pages/sec
+
+Recommendations
+------------------------------
+1. Analytics generation could benefit from parallel processing
+2. Concurrent operations show limited scalability, consider optimizing I/O

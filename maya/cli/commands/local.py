@@ -1,7 +1,6 @@
 """Local directory-based database and workflow commands."""
 
 import json
-import sqlite3
 import logging
 from pathlib import Path
 from typing import Optional, List, Dict, Any
@@ -13,103 +12,11 @@ import yaml
 logger = logging.getLogger(__name__)
 
 from maya.core import schemas
-from maya.core.git_integration import GitRepository, GitError, GitStatus, GitCommit, GitConflictError
-from maya.core.git_problem_repository import GitProblemRepository
+from maya.core.storage.git_integration import GitRepository, GitError, GitStatus, GitCommit, GitConflictError
+from maya.core.storage.git_problem_repository import GitProblemRepository
 
 
-class LocalDatabase:
-    """Local SQLite database for directory-level problem management."""
-    
-    def __init__(self, directory: Path):
-        self.directory = directory
-        self.maya_dir = directory / ".maya"
-        self.db_path = self.maya_dir / "local.db"
-        self.config_path = self.maya_dir / "config.yaml"
-        
-    def initialize(self) -> None:
-        """Initialize local Maya directory and database."""
-        self.maya_dir.mkdir(exist_ok=True)
-        
-        # Create local database
-        conn = sqlite3.connect(self.db_path)
-        conn.executescript("""
-            CREATE TABLE IF NOT EXISTS problems (
-                id TEXT PRIMARY KEY,
-                type TEXT NOT NULL,  -- canonical, derived, variant
-                parent_id TEXT,      -- for derived/variants
-                status TEXT DEFAULT 'draft',  -- draft, reviewed, committed
-                latex_path TEXT,
-                metadata_path TEXT,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            );
-            
-            CREATE TABLE IF NOT EXISTS problem_relations (
-                parent_id TEXT,
-                child_id TEXT,
-                relation_type TEXT,  -- derived, variant
-                PRIMARY KEY (parent_id, child_id)
-            );
-            
-            CREATE TABLE IF NOT EXISTS sync_status (
-                problem_id TEXT PRIMARY KEY,
-                synced_at TIMESTAMP,
-                main_db_version INTEGER
-            );
-        """)
-        conn.close()
-        
-        # Create default config
-        if not self.config_path.exists():
-            config = {
-                "project_name": self.directory.name,
-                "default_subject": "physics",
-                "latex_template": "default",
-                "auto_generate_derived": False,
-                "main_database_url": None
-            }
-            with open(self.config_path, 'w') as f:
-                yaml.dump(config, f)
-    
-    def add_problem(self, problem_id: str, problem_type: str, parent_id: Optional[str] = None) -> None:
-        """Add problem to local database."""
-        conn = sqlite3.connect(self.db_path)
-        conn.execute("""
-            INSERT OR REPLACE INTO problems (id, type, parent_id, latex_path, metadata_path)
-            VALUES (?, ?, ?, ?, ?)
-        """, (
-            problem_id, 
-            problem_type, 
-            parent_id,
-            f"{problem_type}/{problem_id}/problem.tex",
-            f"{problem_type}/{problem_id}/metadata.yaml"
-        ))
-        conn.commit()
-        conn.close()
-    
-    def get_problems(self, problem_type: Optional[str] = None, status: Optional[str] = None) -> list[dict]:
-        """Get problems from local database."""
-        conn = sqlite3.connect(self.db_path)
-        conn.row_factory = sqlite3.Row
-        
-        query = "SELECT * FROM problems WHERE 1=1"
-        params = []
-        
-        if problem_type:
-            query += " AND type = ?"
-            params.append(problem_type)
-        
-        if status:
-            query += " AND status = ?"
-            params.append(status)
-            
-        query += " ORDER BY created_at DESC"
-        
-        cursor = conn.execute(query, params)
-        results = [dict(row) for row in cursor.fetchall()]
-        conn.close()
-        
-        return results
+# LocalDatabase class removed - using Git-based storage only
 
 
 @click.group()
@@ -255,11 +162,7 @@ maya local sync
             except GitError as e:
                 click.echo(f"⚠️  Warning: Could not create initial commit: {e}")
         
-        # Initialize legacy SQLite database if not git-only
-        if not git_only:
-            db = LocalDatabase(dir_path)
-            db.initialize()
-            click.echo(f"🗄️  Legacy SQLite database: {db.db_path}")
+        # Git-based storage is now the default - no SQLite database needed
         
         # Success message
         click.echo(f"✅ Initialized Maya Git repository in {dir_path}")
@@ -514,11 +417,7 @@ def derive(problem_id: str, to_type: str, generate_latex: bool, auto_commit: boo
         try:
             # Use the existing DerivedGenerator from the generation commands
             from maya.ai_tools import DerivedGenerator
-            from maya.core.db import configure_engine, init_db as _init_db
-            
-            # Initialize database for LLM generation
-            configure_engine()
-            _init_db()
+            # Git-based storage doesn't require database initialization
             
             generator = DerivedGenerator(model=model)
             result = generator.generate(problem_id, derived_type)
@@ -669,7 +568,7 @@ def variant(problem_id: str, count: int, strategy: str, generate_latex: bool,
             return
     
     # Map strategy to VariantStrategy enum
-    from maya.core.git_schemas import VariantStrategy
+    from maya.core.storage.git_schemas import VariantStrategy
     
     strategy_mapping = {
         "numerical": VariantStrategy.NUMERICAL,
@@ -702,11 +601,7 @@ def variant(problem_id: str, count: int, strategy: str, generate_latex: bool,
                 try:
                     # Use AI tools for variant generation
                     from maya.ai_tools.variants import VariantGenerator
-                    from maya.core.db import configure_engine, init_db as _init_db
-                    
-                    # Initialize database for LLM generation
-                    configure_engine()
-                    _init_db()
+                    # Git-based storage doesn't require database initialization
                     
                     generator = VariantGenerator(model=model)
                     variant_content = generator.generate_variant(
@@ -1234,7 +1129,16 @@ def _extract_problem_ids_from_files(files: List[str]) -> List[str]:
 
 @local.command()
 def status() -> None:
-    """Show status of local problems and Git repository."""
+    """Show status of local problems and Git repository.
+    
+    DEPRECATED: Use 'maya status show --mode git' instead.
+    This command will be removed in a future version.
+    """
+    # Show deprecation warning
+    click.secho("⚠️  DEPRECATED: 'maya local status' is deprecated.", fg="yellow")
+    click.secho("   Use 'maya status show --mode git' instead.", fg="yellow")
+    click.secho("   This command will be removed in a future version.", fg="yellow")
+    click.echo()
     current_dir = Path.cwd()
     
     if not (current_dir / ".maya").exists():
@@ -1430,53 +1334,12 @@ def _show_maya_status(current_dir: Path, is_git_repo: bool) -> None:
         except Exception as e:
             click.echo(f"⚠️  Could not read Git-based problems: {e}")
             
-            # Check if SQLite database exists as fallback
-            sqlite_db_path = current_dir / ".maya" / "local.db"
-            if sqlite_db_path.exists():
-                click.echo("📂 Falling back to SQLite status...")
-                _show_sqlite_status(current_dir)
-            else:
-                click.echo("❌ No problem data found. Run 'maya local ingest' to add problems.")
+            click.echo("❌ No problem data found. Run 'maya local ingest' to add problems.")
     else:
-        # SQLite-based status (legacy)
-        sqlite_db_path = current_dir / ".maya" / "local.db"
-        if sqlite_db_path.exists():
-            click.echo("⚠️  Using legacy SQLite storage.")
-            click.echo("💡 Consider migrating to Git with 'maya local init --git-only'")
-            _show_sqlite_status(current_dir)
-        else:
-            click.echo("❌ No Maya repository found. Run 'maya local init' to initialize.")
+        click.echo("❌ No Maya repository found. Run 'maya local init' to initialize.")
 
 
-def _show_sqlite_status(current_dir: Path) -> None:
-    """Show SQLite-based problem status."""
-    try:
-        db = LocalDatabase(current_dir)
-        
-        # Get counts by type and status
-        canonical = db.get_problems(problem_type="canonical")
-        derived = db.get_problems(problem_type="derived")
-        variants = db.get_problems(problem_type="variant")
-        
-        click.echo(f"Storage Type: SQLite-based")
-        click.echo(f"Canonical Problems: {len(canonical)}")
-        click.echo(f"Derived Problems:   {len(derived)}")
-        click.echo(f"Variant Problems:   {len(variants)}")
-        click.echo(f"Total Problems:     {len(canonical) + len(derived) + len(variants)}")
-        
-        # Show recent problems
-        all_problems = canonical + derived + variants
-        recent = sorted(all_problems, key=lambda x: x["created_at"], reverse=True)[:5]
-        
-        if recent:
-            click.echo()
-            click.echo("🕒 Recent Problems:")
-            for problem in recent:
-                status_icon = "✅" if problem["status"] == "committed" else "📝"
-                click.echo(f"  {status_icon} {problem['id']} ({problem['type']}) - {problem['status']}")
-    
-    except Exception as e:
-        click.echo(f"⚠️  Could not read SQLite database: {e}")
+# _show_sqlite_status function removed - using Git-based storage only
 
 
 def _generate_latex_template(source_file: Path, problem_id: str) -> str:

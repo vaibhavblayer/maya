@@ -12,13 +12,13 @@ from rich.panel import Panel
 
 from maya.ai_tools import DerivedGenerator
 from maya.ai_tools.transcribe import ImageTranscriber
-from maya.core import models, repository, schemas
+from maya.core import repository, schemas
 from maya.core.config import get_llm_config, get_ingestion_config
 # Removed SQLite dependency - using Git-based storage
 from maya.core.llm_service import LLMResponse
-from maya.core.latex_templates import LaTeXTemplateEngine, TemplateContext
-from maya.core.git_directory import GitDirectoryManager
-from maya.core.git_integration import GitRepository
+from maya.core.content.latex_templates import LaTeXTemplateEngine, TemplateContext
+from maya.core.storage.git_directory import GitDirectoryManager
+from maya.core.storage.git_integration import GitRepository
 from maya.core.git_config import GitConfigLoader
 from maya.llm.classify import classify_image
 

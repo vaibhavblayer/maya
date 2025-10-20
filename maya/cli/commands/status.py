@@ -81,13 +81,16 @@ class StatusTracker:
 @click.group()
 @click.help_option("-h", "--help")
 def status() -> None:
-    """Status monitoring and tracking commands.
+    """Unified status monitoring and tracking commands.
     
-    Monitor system status, pipeline progress, and AI activity.
-    Supports real-time watching and data export.
+    Consolidated status commands that replace maya local status and maya quick status.
+    Monitor system status, Git repository, problems, and get smart suggestions.
     
     Examples:
-        maya status show                      # Current status
+        maya status show                      # System status (default)
+        maya status show --mode git           # Git repository status
+        maya status show --mode smart         # Smart status with suggestions
+        maya status show --mode problems      # Maya problems only
         maya status show --watch              # Real-time monitoring
         maya status pipeline                  # Pipeline details
         maya status export report.json       # Export data
@@ -97,11 +100,34 @@ def status() -> None:
 @status.command("show")
 @click.option("--watch", is_flag=True, default=False, show_default=True, help="Watch status in real-time")
 @click.option("--detailed", is_flag=True, default=False, show_default=True, help="Show detailed information")
+@click.option("--mode", type=click.Choice(["system", "git", "problems", "smart"]), default="system", 
+              help="Status mode: system (default), git (Git status), problems (Maya problems), smart (intelligent suggestions)")
 @click.help_option("-h", "--help")
-def show_status(watch: bool, detailed: bool) -> None:
-    """Show current Maya system status."""
+def show_status(watch: bool, detailed: bool, mode: str) -> None:
+    """Show current Maya system status with multiple modes.
+    
+    Unified status command that replaces maya local status and maya quick status.
+    
+    Modes:
+    - system: Show system status (default, original behavior)
+    - git: Show Git repository status (equivalent to maya local status)
+    - problems: Show Maya problem status only
+    - smart: Show smart status with suggestions (equivalent to maya quick status)
+    """
     tracker = StatusTracker()
     
+    # Handle different modes
+    if mode == "git":
+        _show_git_status_mode(watch, detailed)
+        return
+    elif mode == "problems":
+        _show_problems_status_mode(watch, detailed)
+        return
+    elif mode == "smart":
+        _show_smart_status_mode(watch, detailed)
+        return
+    
+    # Default system mode
     def create_status_display() -> Layout:
         """Create the status display layout."""
         layout = Layout()
@@ -228,6 +254,27 @@ def export_status(output_file: Path) -> None:
     click.secho(f"✅ Status exported to {output_file}", fg="green")
 
 
+# Backward compatibility aliases
+@status.command("git", hidden=True)
+@click.option("--watch", is_flag=True, default=False, help="Watch status in real-time")
+@click.option("--detailed", is_flag=True, default=False, help="Show detailed information")
+@click.help_option("-h", "--help")
+def git_status_alias(watch: bool, detailed: bool) -> None:
+    """Alias for 'maya status show --mode git' (backward compatibility)."""
+    console.print("ℹ️  [yellow]Note: 'maya status git' is deprecated. Use 'maya status show --mode git' instead.[/yellow]")
+    _show_git_status_mode(watch, detailed)
+
+
+@status.command("smart", hidden=True)
+@click.option("--watch", is_flag=True, default=False, help="Watch status in real-time")
+@click.option("--detailed", is_flag=True, default=False, help="Show detailed information")
+@click.help_option("-h", "--help")
+def smart_status_alias(watch: bool, detailed: bool) -> None:
+    """Alias for 'maya status show --mode smart' (backward compatibility)."""
+    console.print("ℹ️  [yellow]Note: 'maya status smart' is deprecated. Use 'maya status show --mode smart' instead.[/yellow]")
+    _show_smart_status_mode(watch, detailed)
+
+
 def register_status_commands(cli_group: click.Group) -> None:
     """Register status commands with the main CLI group."""
     cli_group.add_command(status)
@@ -239,3 +286,186 @@ _status_tracker = StatusTracker()
 def get_status_tracker() -> StatusTracker:
     """Get the global status tracker instance."""
     return _status_tracker
+
+
+def _show_git_status_mode(watch: bool, detailed: bool) -> None:
+    """Show Git repository status (equivalent to maya local status)."""
+    from pathlib import Path
+    from maya.core.storage.git_integration import GitRepository, GitError
+    from maya.core.storage.git_problem_repository import GitProblemRepository
+    
+    current_dir = Path.cwd()
+    
+    if not (current_dir / ".maya").exists():
+        console.print("❌ Maya not initialized. Run 'maya local init' first.")
+        return
+    
+    # Check if this is a Git-based repository
+    git_repo = GitRepository(current_dir)
+    is_git_repo = git_repo.is_git_repository()
+    
+    def create_git_status_display() -> Layout:
+        layout = Layout()
+        layout.split_column(
+            Layout(name="header", size=3),
+            Layout(name="main"),
+            Layout(name="footer", size=3)
+        )
+        
+        # Header
+        header_text = Text("Maya Git Repository Status", style="bold cyan")
+        layout["header"].update(Panel(header_text, style="cyan"))
+        
+        if is_git_repo:
+            try:
+                from .local import _show_git_status, _show_maya_status
+                # Import and use the existing Git status functions
+                _show_git_status(git_repo)
+                _show_maya_status(current_dir, is_git_repo)
+            except GitError as e:
+                layout["main"].update(Panel(f"Git status error: {e}", style="red"))
+        else:
+            layout["main"].update(Panel("Not a Git repository. Use 'maya local init --git-only' to enable Git.", style="yellow"))
+        
+        layout["footer"].update(Panel("Use --mode smart for intelligent suggestions", style="dim"))
+        return layout
+    
+    if watch:
+        with Live(create_git_status_display(), refresh_per_second=2) as live:
+            try:
+                while True:
+                    live.update(create_git_status_display())
+            except KeyboardInterrupt:
+                console.print("\n👋 Git status monitoring stopped")
+    else:
+        # For non-watch mode, use the existing functions directly
+        if is_git_repo:
+            try:
+                from .local import _show_git_status, _show_maya_status
+                _show_git_status(git_repo)
+                _show_maya_status(current_dir, is_git_repo)
+            except GitError as e:
+                console.print(f"⚠️  Git status error: {e}")
+        else:
+            console.print("❌ Not a Git repository. Use 'maya local init --git-only' to enable Git.")
+
+
+def _show_problems_status_mode(watch: bool, detailed: bool) -> None:
+    """Show Maya problem status only."""
+    from pathlib import Path
+    from maya.core.storage.git_integration import GitRepository
+    
+    current_dir = Path.cwd()
+    
+    if not (current_dir / ".maya").exists():
+        console.print("❌ Maya not initialized. Run 'maya local init' first.")
+        return
+    
+    def create_problems_display() -> Layout:
+        layout = Layout()
+        layout.split_column(
+            Layout(name="header", size=3),
+            Layout(name="main"),
+            Layout(name="footer", size=3)
+        )
+        
+        # Header
+        header_text = Text("Maya Problems Status", style="bold green")
+        layout["header"].update(Panel(header_text, style="green"))
+        
+        # Main content - problem counts
+        git_repo = GitRepository(current_dir)
+        is_git_repo = git_repo.is_git_repository()
+        
+        try:
+            from .local import _show_maya_status
+            _show_maya_status(current_dir, is_git_repo)
+        except Exception as e:
+            layout["main"].update(Panel(f"Error reading problems: {e}", style="red"))
+        
+        layout["footer"].update(Panel("Use --mode git to see Git status", style="dim"))
+        return layout
+    
+    if watch:
+        with Live(create_problems_display(), refresh_per_second=2) as live:
+            try:
+                while True:
+                    live.update(create_problems_display())
+            except KeyboardInterrupt:
+                console.print("\n👋 Problems status monitoring stopped")
+    else:
+        # For non-watch mode, use the existing function directly
+        git_repo = GitRepository(current_dir)
+        is_git_repo = git_repo.is_git_repository()
+        
+        try:
+            from .local import _show_maya_status
+            _show_maya_status(current_dir, is_git_repo)
+        except Exception as e:
+            console.print(f"❌ Error reading problems: {e}")
+
+
+def _show_smart_status_mode(watch: bool, detailed: bool) -> None:
+    """Show smart status with suggestions (equivalent to maya quick status)."""
+    from pathlib import Path
+    from maya.cli.commands.git_workflow_helpers import get_workflow_helper
+    
+    current_dir = Path.cwd()
+    
+    # Check if Maya is initialized
+    if not (current_dir / ".maya").exists():
+        console.print("❌ Maya not initialized in this directory.")
+        console.print()
+        console.print("🚀 Get started:")
+        console.print("   maya local init                    # Set up new repository")
+        console.print("   maya local init --remote <url>     # Set up with remote")
+        return
+    
+    def create_smart_display() -> Layout:
+        layout = Layout()
+        layout.split_column(
+            Layout(name="header", size=3),
+            Layout(name="main"),
+            Layout(name="footer", size=3)
+        )
+        
+        # Header
+        header_text = Text("Maya Smart Status", style="bold magenta")
+        layout["header"].update(Panel(header_text, style="magenta"))
+        
+        try:
+            helper = get_workflow_helper(current_dir)
+            status_info = helper.get_smart_status()
+            
+            if "error" in status_info:
+                layout["main"].update(Panel(f"❌ {status_info['error']}", style="red"))
+                return layout
+            
+            # Use the existing smart status logic from quick.py
+            from .quick import status as quick_status_func
+            # This will display the smart status
+            
+        except Exception as e:
+            layout["main"].update(Panel(f"Error getting smart status: {e}", style="red"))
+        
+        layout["footer"].update(Panel("Smart status with actionable suggestions", style="dim"))
+        return layout
+    
+    if watch:
+        with Live(create_smart_display(), refresh_per_second=2) as live:
+            try:
+                while True:
+                    live.update(create_smart_display())
+            except KeyboardInterrupt:
+                console.print("\n👋 Smart status monitoring stopped")
+    else:
+        # For non-watch mode, use the existing quick status function
+        try:
+            from .quick import status as quick_status_func
+            # Import the CliRunner to invoke the quick status command
+            from click.testing import CliRunner
+            runner = CliRunner()
+            result = runner.invoke(quick_status_func, [])
+            console.print(result.output)
+        except Exception as e:
+            console.print(f"❌ Error showing smart status: {e}")

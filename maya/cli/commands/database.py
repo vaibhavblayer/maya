@@ -5,11 +5,9 @@ import click
 
 
 def _ensure_engine(reset_flag: bool) -> None:
-    """Ensure database engine is configured."""
-    if reset_flag:
-        reset_engine()
-    else:
-        configure_engine()
+    """Deprecated: Database engine configuration no longer needed with Git-based storage."""
+    # No-op: Git-based storage doesn't require database engine
+    pass
 
 
 @click.group()
@@ -37,36 +35,31 @@ def database() -> None:
 )
 @click.help_option("-h", "--help")
 def init_db_command(reset_engine_flag: bool) -> None:
-    """Create the Maya database schema if it does not already exist."""
-    _ensure_engine(reset_engine_flag)
-    _init_db()
-    db_path = get_database_path()
-    click.secho(f"✅ Database initialized at {db_path}", fg="green")
+    """Deprecated: Database initialization is no longer needed with Git-based storage."""
+    click.secho("⚠️  Database commands are deprecated. Use 'maya local init' for Git-based storage.", fg="yellow")
+    click.secho("✅ Git-based storage requires no database initialization", fg="green")
 
 
 @database.command("status")
 @click.help_option("-h", "--help")
 def database_status() -> None:
-    """Show database connection and schema status."""
+    """Show Git repository status (database commands are deprecated)."""
     try:
-        configure_engine()
-        db_path = get_database_path()
-        click.secho(f"📊 Database Status", fg="cyan", bold=True)
-        click.echo(f"📁 Path: {db_path}")
+        click.secho(f"📊 Repository Status (Git-based)", fg="cyan", bold=True)
         
-        # Check if database exists and is accessible
-        from maya.core.db import session_scope
+        # Check if Git repository exists and is accessible
         from maya.core import repository
         
-        with session_scope() as session:
-            repo = repository.ProblemRepository(session)
-            problem_count = repo.count_problems()
-            click.echo(f"📚 Problems: {problem_count}")
+        repo = repository.ProblemRepository()
+        problem_count = repo.count_problems()
+        click.echo(f"📚 Problems: {problem_count}")
             
-        click.secho("✅ Database is accessible", fg="green")
+        click.secho("✅ Git repository is accessible", fg="green")
+        click.secho("ℹ️  Use 'maya local status' for detailed Git status", fg="blue")
         
     except Exception as e:
-        click.secho(f"❌ Database error: {e}", fg="red")
+        click.secho(f"❌ Repository error: {e}", fg="red")
+        click.secho("💡 Try 'maya local init' to initialize a Git repository", fg="blue")
 
 
 def register_database_commands(cli_group: click.Group) -> None:

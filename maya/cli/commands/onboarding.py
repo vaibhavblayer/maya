@@ -353,7 +353,6 @@ def migrate():
     
     current_dir = Path.cwd()
     maya_dir = current_dir / ".maya"
-    sqlite_db = maya_dir / "local.db"
     git_dir = current_dir / ".git"
     
     # Check current state
@@ -400,7 +399,7 @@ def migrate():
     
     # Step 5: Cleanup
     click.echo("5. 🧹 Cleanup (after verification)")
-    click.echo("   rm .maya/local.db")
+    click.echo("   # Git-based storage is now the default - no cleanup needed")
     click.echo("   # Update .maya/config.yaml to set storage_type: 'git'")
     click.echo()
     

@@ -9,7 +9,7 @@ from rich.progress import Progress, SpinnerColumn, TextColumn, BarColumn, TaskPr
 
 # Removed SQLite dependency - using Git-based storage
 from maya.core import repository, schemas
-from maya.core.ingestion import IngestionWorkflow
+from maya.core.ingestion import GitBasedIngestionWorkflow
 from .status import get_status_tracker
 
 console = Console()
@@ -20,15 +20,23 @@ console = Console()
 def ingest() -> None:
     """Problem ingestion commands.
     
+    DEPRECATED: Use 'maya local ingest' instead.
+    These commands will be removed in a future version.
+    
     Ingest problems from images, LaTeX files, or batch directories.
     Supports AI classification, transcription, and metadata extraction.
     
     Examples:
-        maya ingest image problem.png                    # Single image
-        maya ingest pair image.png solution.tex         # Image + LaTeX
-        maya ingest batch --image-dir ./problems        # Batch processing
-        maya --chat-mode ingest image problem.png       # With chat UI
+        maya local ingest --generate-latex               # Recommended approach
+        maya ingest image problem.png                    # DEPRECATED
+        maya ingest pair image.png solution.tex         # DEPRECATED
+        maya ingest batch --image-dir ./problems        # DEPRECATED
     """
+    # Show deprecation warning for the group
+    click.secho("⚠️  DEPRECATED: 'maya ingest' commands are deprecated.", fg="yellow")
+    click.secho("   Use 'maya local ingest' instead for Git-based storage.", fg="yellow")
+    click.secho("   These commands will be removed in a future version.", fg="yellow")
+    click.echo()
 
 
 @ingest.command("image")
@@ -40,7 +48,6 @@ def ingest() -> None:
 @click.option("--problem-id", default=None, help="Custom problem ID (default: auto-generated)")
 @click.option("--no-interactive", is_flag=True, default=False, show_default=True, help="Skip interactive confirmations")
 @click.option("--auto-variants", is_flag=True, default=False, show_default=True, help="Automatically generate common variants")
-@click.option("--reset-engine", is_flag=True, default=False, show_default=True, help="Reset database engine")
 @click.option("--chat-mode", is_flag=True, default=False, show_default=True, help="Enable chat-style progress reporting")
 @click.help_option("-h", "--help")
 def ingest_image(
@@ -52,7 +59,6 @@ def ingest_image(
     problem_id: Optional[str],
     no_interactive: bool,
     auto_variants: bool,
-    reset_engine: bool,
     chat_mode: bool,
 ) -> None:
     """Ingest a single image with AI classification and transcription.
@@ -60,22 +66,16 @@ def ingest_image(
     This command:
     1. Classifies the image to determine subject, chapter, topics, type, difficulty
     2. Transcribes the image to LaTeX using configured models
-    3. Saves the problem to the database
+    3. Saves the problem to Git repository
     4. Optionally generates variants
     
     Example:
         maya ingest image problem1.png
         maya ingest image problem1.png --subject physics --chapter "Kinematics"
     """
-    if reset_engine:
-        from maya.cli.commands.database import _ensure_engine
-        _ensure_engine(True)
-    else:
-        configure_engine()
-    _init_db()
-    
+    # Git-based ingestion - no database setup needed
     tracker = get_status_tracker()
-    workflow = IngestionWorkflow()
+    workflow = GitBasedIngestionWorkflow(Path.cwd())
     
     if chat_mode:
         console.print("🚀 [bold cyan]Starting Image Ingestion[/bold cyan]")
@@ -97,11 +97,11 @@ def ingest_image(
             transcribe_task = progress.add_task("📝 Transcribing to LaTeX...", total=100)
             progress.update(transcribe_task, advance=50)
             
-            # Database save step
-            save_task = progress.add_task("💾 Saving to database...", total=100)
+            # Git save step
+            save_task = progress.add_task("💾 Saving to Git repository...", total=100)
             
             try:
-                problem_id_result = workflow.ingest_image(
+                problem_id_result = workflow.ingest_image_with_templates(
                     image_path=image_path,
                     subject_override=subject,
                     chapter_override=chapter,
@@ -168,7 +168,6 @@ def ingest_image(
 @click.option("--problem-id", default=None, help="Custom problem ID (default: auto-generated)")
 @click.option("--no-interactive", is_flag=True, default=False, show_default=True, help="Skip interactive confirmations")
 @click.option("--auto-variants", is_flag=True, default=False, show_default=True, help="Automatically generate variants")
-@click.option("--reset-engine", is_flag=True, default=False, show_default=True, help="Reset database engine")
 @click.option("--chat-mode", is_flag=True, default=False, show_default=True, help="Enable chat-style progress reporting")
 @click.help_option("-h", "--help")
 def ingest_pair(
@@ -181,19 +180,12 @@ def ingest_pair(
     problem_id: Optional[str],
     no_interactive: bool,
     auto_variants: bool,
-    reset_engine: bool,
     chat_mode: bool,
 ) -> None:
     """Ingest image and LaTeX file together."""
-    if reset_engine:
-        from maya.cli.commands.database import _ensure_engine
-        _ensure_engine(True)
-    else:
-        configure_engine()
-    _init_db()
-    
+    # Git-based ingestion - no database setup needed
     tracker = get_status_tracker()
-    workflow = IngestionWorkflow()
+    workflow = GitBasedIngestionWorkflow(Path.cwd())
     
     if chat_mode:
         console.print("🚀 [bold cyan]Starting Image+LaTeX Ingestion[/bold cyan]")
@@ -240,7 +232,6 @@ def ingest_pair(
 @click.option("--problem-id", default=None, help="Custom problem ID (default: auto-generated)")
 @click.option("--no-interactive", is_flag=True, default=False, show_default=True, help="Skip interactive confirmations")
 @click.option("--auto-variants", is_flag=True, default=False, show_default=True, help="Automatically generate variants")
-@click.option("--reset-engine", is_flag=True, default=False, show_default=True, help="Reset database engine")
 @click.option("--chat-mode", is_flag=True, default=False, show_default=True, help="Enable chat-style progress with LLM visibility")
 @click.option("--resume", is_flag=True, default=False, show_default=True, help="Resume from previous processing state")
 @click.option("--recursive", "-r", is_flag=True, default=False, show_default=True, help="Process directory recursively")
@@ -254,24 +245,18 @@ def ingest_tex(
     problem_id: Optional[str],
     no_interactive: bool,
     auto_variants: bool,
-    reset_engine: bool,
     chat_mode: bool,
     resume: bool,
     recursive: bool,
 ) -> None:
     """Ingest LaTeX files with resumable processing and chat mode visibility."""
-    if reset_engine:
-        from maya.cli.commands.database import _ensure_engine
-        _ensure_engine(True)
-    else:
-        configure_engine()
-    _init_db()
+    # Git-based ingestion - no database setup needed
     
     # Import multi-modal processor
-    from maya.core.multimodal_pipeline import MultiModalProcessor, MultiModalInput, InputType
+    from maya.core.content.multimodal_pipeline import MultiModalProcessor, MultiModalInput, InputType
     
     tracker = get_status_tracker()
-    workflow = IngestionWorkflow()
+    workflow = GitBasedIngestionWorkflow(Path.cwd())
     
     # Handle directory vs single file
     if tex_path.is_dir():
@@ -285,17 +270,35 @@ def ingest_tex(
             click.secho(f"📁 Directory: {tex_path}", fg="blue")
         
         # Process directory with resumable state
-        results = workflow.ingest_tex_directory(
-            directory_path=tex_path,
-            recursive=recursive,
-            resume=resume,
-            subject_override=subject,
-            chapter_override=chapter,
-            topics_override=list(topics) if topics else None,
-            difficulty_override=difficulty,
-            interactive=not no_interactive,
-            auto_variants=auto_variants
-        )
+        # Note: Directory processing needs to be implemented for Git-based workflow
+        # For now, process files individually
+        results = {"processed": 0, "failed": 0, "skipped": 0}
+        tex_files = list(tex_path.rglob("*.tex") if recursive else tex_path.glob("*.tex"))
+        
+        for tex_file in tex_files:
+            try:
+                problem_id_result = workflow.ingest_tex_with_templates(
+                    tex_path=tex_file,
+                    subject_override=subject,
+                    chapter_override=chapter,
+                    topics_override=list(topics) if topics else None,
+                    difficulty_override=difficulty,
+                    interactive=not no_interactive,
+                )
+                
+                if problem_id_result:
+                    results["processed"] += 1
+                    if auto_variants:
+                        workflow.generate_auto_variants([problem_id_result])
+                else:
+                    results["failed"] += 1
+                    
+            except Exception as e:
+                results["failed"] += 1
+                if chat_mode:
+                    console.print(f"❌ [red]Error processing {tex_file.name}: {e}[/red]")
+                else:
+                    click.secho(f"❌ Error processing {tex_file.name}: {e}", fg="red")
         
         if chat_mode:
             console.print(f"\n✅ [green]Directory processing complete![/green]")
@@ -312,7 +315,7 @@ def ingest_tex(
             click.secho(f"🚀 LaTeX Ingestion", fg="cyan", bold=True)
             click.secho(f"📄 LaTeX: {tex_path}", fg="blue")
         
-        problem_id_result = workflow.ingest_tex_file(
+        problem_id_result = workflow.ingest_tex_with_templates(
             tex_path=tex_path,
             subject_override=subject,
             chapter_override=chapter,
@@ -320,11 +323,15 @@ def ingest_tex(
             difficulty_override=difficulty,
             problem_id=problem_id,
             interactive=not no_interactive,
-            auto_variants=auto_variants
         )
         
         if problem_id_result:
             tracker.update_ingestion_stats(tex=1, processed=1)
+            if auto_variants:
+                # Generate variants using the old workflow for now
+                from maya.core.ingestion import IngestionWorkflow
+                old_workflow = IngestionWorkflow()
+                old_workflow.generate_auto_variants([problem_id_result])
             if chat_mode:
                 console.print(f"✅ [green]Successfully ingested as {problem_id_result}[/green]")
         else:
@@ -343,7 +350,6 @@ def ingest_tex(
 @click.option("--subject", default=None, help="Override subject for all files (default: individual detection)")
 @click.option("--chapter", default=None, help="Override chapter for all files (default: individual detection)")
 @click.option("--auto-variants", is_flag=True, default=False, show_default=True, help="Auto-generate variants for all problems")
-@click.option("--reset-engine", is_flag=True, default=False, show_default=True, help="Reset database engine")
 @click.option("--chat-mode", is_flag=True, default=False, show_default=True, help="Enable chat-style progress reporting")
 @click.help_option("-h", "--help")
 def ingest_batch(
@@ -353,7 +359,6 @@ def ingest_batch(
     subject: Optional[str],
     chapter: Optional[str],
     auto_variants: bool,
-    reset_engine: bool,
     chat_mode: bool,
 ) -> None:
     """Batch ingest multiple files from directories."""
@@ -361,15 +366,9 @@ def ingest_batch(
         click.secho("❌ Provide at least one of --image-dir or --tex-dir", fg="red")
         return
     
-    if reset_engine:
-        from maya.cli.commands.database import _ensure_engine
-        _ensure_engine(True)
-    else:
-        configure_engine()
-    _init_db()
-    
+    # Git-based ingestion - no database setup needed
     tracker = get_status_tracker()
-    workflow = IngestionWorkflow()
+    workflow = GitBasedIngestionWorkflow(Path.cwd())
     
     # Collect files
     files_to_process: List[Path] = []
@@ -410,14 +409,14 @@ def ingest_batch(
                 
                 try:
                     if file_path.suffix.lower() in ['.png', '.jpg', '.jpeg']:
-                        result = workflow.ingest_image(
+                        result = workflow.ingest_image_with_templates(
                             image_path=file_path,
                             subject_override=subject,
                             chapter_override=chapter,
                             interactive=False,
                         )
                     elif file_path.suffix.lower() == '.tex':
-                        result = workflow.ingest_tex(
+                        result = workflow.ingest_tex_with_templates(
                             tex_path=file_path,
                             subject_override=subject,
                             chapter_override=chapter,

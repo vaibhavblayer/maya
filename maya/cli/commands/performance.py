@@ -11,10 +11,10 @@ from pathlib import Path
 from typing import Optional
 
 from ..utils import get_console
-from ...core.git_cache import get_global_cache, configure_cache
-from ...core.git_metrics import get_global_monitor, configure_monitoring
-from ...core.git_benchmark import GitBenchmark, create_default_benchmark_suite
-from ...core.git_memory_optimizer import MemoryOptimizedGitRepository, MemoryStats
+from ...core.storage.git_cache import get_global_cache, configure_cache
+from ...core.analytics.git_metrics import get_global_monitor, configure_monitoring
+from ...core.analytics.git_benchmark import GitBenchmark, create_default_benchmark_suite
+from ...core.analytics.git_memory_optimizer import MemoryOptimizedGitRepository, MemoryStats
 
 
 @click.group()

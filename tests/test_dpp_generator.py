@@ -334,28 +334,18 @@ class TestDPPIntegration:
             )
         ]
         
-        def mock_session_scope():
-            class MockSession:
-                def __enter__(self):
-                    return self
-                def __exit__(self, *args):
-                    pass
-                    
-            return MockSession()
-            
+        # Mock the Git-based repository for testing
         def mock_repo_list_problems(**kwargs):
             return mock_problems
             
-        monkeypatch.setattr("maya.cli.tool_utils.session_scope", mock_session_scope)
-        
-        # Mock the repository
+        # Mock the Git-based repository directly
         mock_repo = Mock()
         mock_repo.list_problems = mock_repo_list_problems
         
-        def mock_problem_repository(session):
+        def mock_git_problem_repository(*args):
             return mock_repo
             
-        monkeypatch.setattr("maya.cli.tool_utils.repository.ProblemRepository", mock_problem_repository)
+        monkeypatch.setattr("maya.cli.tool_utils.GitProblemRepository", mock_git_problem_repository)
         
         # Change to temp directory
         monkeypatch.chdir(tmp_path)
@@ -399,19 +389,10 @@ class TestDPPIntegration:
             )
         ]
         
-        def mock_session_scope():
-            class MockSession:
-                def __enter__(self):
-                    return self
-                def __exit__(self, *args):
-                    pass
-            return MockSession()
-            
-        monkeypatch.setattr("maya.cli.tool_utils.session_scope", mock_session_scope)
-        
+        # Mock the Git-based repository for testing
         mock_repo = Mock()
         mock_repo.list_problems = lambda **kwargs: mock_problems
-        monkeypatch.setattr("maya.cli.tool_utils.repository.ProblemRepository", lambda session: mock_repo)
+        monkeypatch.setattr("maya.cli.tool_utils.GitProblemRepository", lambda *args: mock_repo)
         monkeypatch.chdir(tmp_path)
         
         from maya.cli.tool_utils import tool_create_dpp

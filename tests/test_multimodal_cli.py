@@ -91,7 +91,7 @@ class TestMultimodalCLI:
     
     def test_multimodal_input_type_detection(self):
         """Test input type detection logic."""
-        from maya.core.multimodal_pipeline import InputType, MultiModalInput
+        from maya.core.content.multimodal_pipeline import InputType, MultiModalInput
         from pathlib import Path
         
         # Test image-only
@@ -118,7 +118,7 @@ class TestMultimodalCLI:
     
     def test_multimodal_validation_errors(self):
         """Test input validation errors."""
-        from maya.core.multimodal_pipeline import InputType, MultiModalInput
+        from maya.core.content.multimodal_pipeline import InputType, MultiModalInput
         from pathlib import Path
         
         # Image-only without image should fail

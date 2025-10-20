@@ -129,11 +129,8 @@ def register_chat_command(cli):
     @click.option("--model", default="gpt-5-mini", show_default=True, help="OpenAI model used for instruction planning.")
     @click.option("--reset-engine", "reset_engine_flag", is_flag=True, help="Reload engine before starting conversation.")
     def chat(model: str, reset_engine_flag: bool) -> None:
-        from .commands.database import _ensure_engine  # lazy import to avoid circular
-        from maya.core.db import init_db as _init_db
-
-        _ensure_engine(reset_engine_flag)
-        _init_db()
+        # Database setup no longer needed with Git-based storage
+        pass
 
         try:
             from openai import OpenAI

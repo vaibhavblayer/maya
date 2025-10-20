@@ -40,9 +40,9 @@ def cli(ctx: click.Context, verbose: bool, chat_mode: bool) -> None:
     
     Examples:
         maya database init                    # Initialize database
-        maya ingest image problem.png         # Ingest single image
+        maya local ingest --generate-latex   # Ingest problems (recommended)
         maya --chat-mode pipeline process     # Process with chat UI
-        maya status show --watch              # Monitor in real-time
+        maya status show --mode smart        # Smart status with suggestions
     """
     # Ensure context object exists
     ctx.ensure_object(dict)
@@ -91,6 +91,10 @@ def setup_cli() -> click.Group:
     # Register collaboration commands
     from .commands.collaboration import register_collaboration_commands
     register_collaboration_commands(cli)
+    
+    # Register test commands
+    from .commands.test import test
+    cli.add_command(test)
     
     # Register existing command modules
     register_tool_command(cli)

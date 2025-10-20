@@ -5,7 +5,7 @@ from typing import Optional
 import click
 
 from maya.core.pipeline import RobustPipeline
-from maya.core.multimodal_pipeline import (
+from maya.core.content.multimodal_pipeline import (
     MultiModalProcessor, 
     MultiModalInput, 
     InputType,
@@ -15,7 +15,7 @@ from maya.core.multimodal_pipeline import (
 )
 from ..utils import CLIContext, get_console, create_progress
 from rich.progress import Progress, SpinnerColumn, TextColumn, BarColumn, TaskProgressColumn
-from maya.core.db import configure_engine, init_db as _init_db
+# Removed database imports - using Git-native storage
 from .status import get_status_tracker
 
 
@@ -136,12 +136,7 @@ def process(
     # Get console for output
     console = get_console()
     
-    if reset_engine:
-        from maya.cli.commands.database import _ensure_engine
-        _ensure_engine(True)
-    else:
-        configure_engine()
-    _init_db()
+    # Database initialization removed - using Git-native storage
     
     tracker = get_status_tracker()
     pipeline_obj = RobustPipeline()
@@ -228,12 +223,7 @@ def resume(reset_engine: bool, chat_mode: bool) -> None:
     # Get console for output
     console = get_console()
     
-    if reset_engine:
-        from maya.cli.commands.database import _ensure_engine
-        _ensure_engine(True)
-    else:
-        configure_engine()
-    _init_db()
+    # Database initialization removed - using Git-native storage
     
     tracker = get_status_tracker()
     pipeline_obj = RobustPipeline()
@@ -294,12 +284,7 @@ def range_process(
     # Get console for output
     console = get_console()
     
-    if reset_engine:
-        from maya.cli.commands.database import _ensure_engine
-        _ensure_engine(True)
-    else:
-        configure_engine()
-    _init_db()
+    # Database initialization removed - using Git-native storage
     
     if not image_template and not tex_template:
         click.secho("❌ Provide at least one template (--image-template or --tex-template)", fg="red")

@@ -17,17 +17,13 @@ _console: Optional[Console] = None
 
 def setup_database(reset_engine: bool = False) -> None:
     """
-    Unified database setup for all CLI commands.
+    Deprecated: Database setup is no longer needed with Git-based storage.
     
     Args:
-        reset_engine: Whether to reset the database engine
+        reset_engine: Ignored (for backward compatibility)
     """
-    if reset_engine:
-        from maya.cli.commands.database import _ensure_engine
-        _ensure_engine(True)
-    else:
-        configure_engine()
-    _init_db()
+    # No-op: Git-based storage doesn't require database setup
+    pass
 
 
 def get_console() -> Console:
@@ -121,7 +117,7 @@ class CLIContext:
 def setup_command_context(reset_engine: bool = False, chat_mode: bool = False) -> tuple[Console, StatusTracker]:
     """
     Legacy function for backward compatibility.
-    Returns console and tracker after setting up database.
+    Returns console and tracker (database setup no longer needed).
     """
-    setup_database(reset_engine)
+    # No database setup needed with Git-based storage
     return get_console(), get_tracker()

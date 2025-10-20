@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 from collections import defaultdict
+from pathlib import Path
 from typing import Dict, List, Any, Optional
 import click
 from rich.console import Console
@@ -11,7 +13,8 @@ from rich.panel import Panel
 from rich.columns import Columns
 
 # Removed SQLite dependency - using Git-based storage
-from maya.core import repository, schemas, models
+from maya.core import repository, schemas
+from maya.core.analytics import AnalyticsEngine, AnalyticsTimeframe, AnalyticsMetric
 
 console = Console()
 
@@ -34,195 +37,233 @@ def analytics() -> None:
 
 
 @analytics.command("overview")
+@click.option("--timeframe", type=click.Choice([t.value for t in AnalyticsTimeframe]), 
+              default=AnalyticsTimeframe.ALL_TIME.value, show_default=True,
+              help="Time frame for analytics")
 @click.option("--json", "output_json", is_flag=True, default=False, show_default=True, help="Output as JSON")
 @click.help_option("-h", "--help")
-def overview(output_json: bool) -> None:
+def overview(timeframe: str, output_json: bool) -> None:
     """Show general database overview and statistics."""
 
-    repo = repository.ProblemRepository()
+    timeframe_enum = AnalyticsTimeframe(timeframe)
+    
+    # Use enhanced analytics engine with caching
+    with AnalyticsEngine() as engine:
+        overview_data = engine.get_overview(timeframe_enum)
+    
+    if output_json:
+        # Convert dataclass to dict for JSON output
+        from dataclasses import asdict
+        click.echo(json.dumps(asdict(overview_data), indent=2, default=str))
+        return
 
-    # Get basic counts using Git-based statistics
-    stats = repo.get_repository_statistics()
-    total_problems = stats["total_problems"]
+    # Rich display
+    console.print("📊 [bold cyan]Maya Database Overview[/bold cyan]")
+    console.print()
 
-        # Count by subject
-        subject_counts = {}
-        for subject in schemas.Subject:
-            count = repo.count_problems(subject=subject)
-            if count > 0:
-                subject_counts[subject.value] = count
+    # Main stats table
+    main_table = Table(title="General Statistics", style="blue")
+    main_table.add_column("Metric", style="bold")
+    main_table.add_column("Count", justify="right")
 
-        # Count derived problems
-        derived_query = session.query(models.DerivedProblem).all()
-        derived_count = len(derived_query)
+    main_table.add_row("Total Problems", str(overview_data.total_problems))
+    main_table.add_row("Derived Problems", str(overview_data.total_derived))
+    main_table.add_row("Problem Variants", str(overview_data.total_variants))
+    main_table.add_row("Subjects", str(overview_data.subject_count))
 
-        # Count by derived type
-        derived_types = defaultdict(int)
-        for derived in derived_query:
-            derived_types[derived.derived_type] += 1
+    # Subject breakdown
+    subject_table = Table(title="By Subject", style="green")
+    subject_table.add_column("Subject", style="bold")
+    subject_table.add_column("Count", justify="right")
 
-        # Count variants
-        variant_query = session.query(models.ProblemVariant).all()
-        variant_count = len(variant_query)
+    for subject_name, subject_stats in overview_data.subjects.items():
+        subject_table.add_row(subject_name.title(), str(subject_stats.total_problems))
 
-        # Count by difficulty
-        difficulty_counts = {}
-        for diff in [1, 2, 3]:
-            count = repo.count_problems(
-                difficulty_min=diff, difficulty_max=diff)
-            if count > 0:
-                difficulty_counts[diff] = count
+    # Difficulty breakdown
+    diff_table = Table(title="By Difficulty", style="yellow")
+    diff_table.add_column("Level", style="bold")
+    diff_table.add_column("Count", justify="right")
+    diff_table.add_column("Percentage", justify="right")
 
-        stats = {
-            "total_problems": total_problems,
-            "subjects": subject_counts,
-            "derived_problems": derived_count,
-            "derived_types": dict(derived_types),
-            "variants": variant_count,
-            "difficulty_distribution": difficulty_counts
-        }
+    diff_names = {1: "Easy", 2: "Medium", 3: "Hard"}
+    difficulty = overview_data.difficulty
+    
+    for level, name in diff_names.items():
+        count = getattr(difficulty, name.lower())
+        percentage = difficulty.distribution_percent.get(name.lower(), 0)
+        diff_table.add_row(name, str(count), f"{percentage:.1f}%")
+    
+    if difficulty.unassigned > 0:
+        total = difficulty.total
+        unassigned_pct = (difficulty.unassigned / total * 100) if total > 0 else 0
+        diff_table.add_row("Unassigned", str(difficulty.unassigned), f"{unassigned_pct:.1f}%")
 
-        if output_json:
-            import json
-            click.echo(json.dumps(stats, indent=2))
-            return
+    # Display in columns
+    console.print(Columns([main_table, subject_table, diff_table]))
 
-        # Rich display
-        console.print("📊 [bold cyan]Maya Database Overview[/bold cyan]")
+    # Derived types if any
+    if overview_data.derived_types.total > 0:
         console.print()
+        derived_table = Table(title="Derived Problem Types", style="magenta")
+        derived_table.add_column("Type", style="bold")
+        derived_table.add_column("Count", justify="right")
 
-        # Main stats table
-        main_table = Table(title="General Statistics", style="blue")
-        main_table.add_column("Metric", style="bold")
-        main_table.add_column("Count", justify="right")
+        derived_types = overview_data.derived_types
+        type_mapping = {
+            "mcq_single": "MCQ Single",
+            "mcq_multi": "MCQ Multi",
+            "integer_type": "Integer Type",
+            "assertion_reason": "Assertion Reason",
+            "match_type": "Match Type",
+            "subjective_type": "Subjective"
+        }
+        
+        for attr_name, display_name in type_mapping.items():
+            count = getattr(derived_types, attr_name, 0)
+            if count > 0:
+                derived_table.add_row(display_name, str(count))
 
-        main_table.add_row("Total Problems", str(total_problems))
-        main_table.add_row("Derived Problems", str(derived_count))
-        main_table.add_row("Problem Variants", str(variant_count))
-
-        # Subject breakdown
-        subject_table = Table(title="By Subject", style="green")
-        subject_table.add_column("Subject", style="bold")
-        subject_table.add_column("Count", justify="right")
-
-        for subject, count in subject_counts.items():
-            subject_table.add_row(subject.title(), str(count))
-
-        # Difficulty breakdown
-        diff_table = Table(title="By Difficulty", style="yellow")
-        diff_table.add_column("Level", style="bold")
-        diff_table.add_column("Count", justify="right")
-
-        diff_names = {1: "Easy", 2: "Medium", 3: "Hard"}
-        for diff, count in difficulty_counts.items():
-            diff_table.add_row(diff_names[diff], str(count))
-
-        # Display in columns
-        console.print(Columns([main_table, subject_table, diff_table]))
-
-        # Derived types if any
-        if derived_types:
-            console.print()
-            derived_table = Table(
-                title="Derived Problem Types", style="magenta")
-            derived_table.add_column("Type", style="bold")
-            derived_table.add_column("Count", justify="right")
-
-            for dtype, count in derived_types.items():
-                derived_table.add_row(dtype.replace(
-                    "_", " ").title(), str(count))
-
-            console.print(derived_table)
+        console.print(derived_table)
+    
+    # Activity and quality stats
+    if timeframe_enum != AnalyticsTimeframe.ALL_TIME:
+        console.print()
+        activity_table = Table(title="Recent Activity", style="cyan")
+        activity_table.add_column("Metric", style="bold")
+        activity_table.add_column("Count", justify="right")
+        
+        activity = overview_data.activity
+        activity_table.add_row("Problems (Last 7 days)", str(activity.problems_last_7_days))
+        activity_table.add_row("Problems (Last 30 days)", str(activity.problems_last_30_days))
+        activity_table.add_row("Creation Trend", activity.creation_trend.title())
+        
+        console.print(activity_table)
+    
+    # Quality metrics
+    console.print()
+    quality_table = Table(title="Quality Metrics", style="bright_green")
+    quality_table.add_column("Metric", style="bold")
+    quality_table.add_column("Value", justify="right")
+    
+    quality = overview_data.quality
+    quality_table.add_row("Completeness Score", f"{quality.completeness_score:.1f}%")
+    quality_table.add_row("Problems with Solutions", str(quality.problems_with_solutions))
+    quality_table.add_row("Problems with Topics", str(quality.problems_with_topics))
+    quality_table.add_row("Avg Topics per Problem", f"{quality.avg_topics_per_problem:.1f}")
+    
+    console.print(quality_table)
 
 
 @analytics.command("subjects")
 @click.option("--detailed", is_flag=True, default=False, show_default=True, help="Show detailed breakdown")
+@click.option("--timeframe", type=click.Choice([t.value for t in AnalyticsTimeframe]), 
+              default=AnalyticsTimeframe.ALL_TIME.value, show_default=True,
+              help="Time frame for analytics")
 @click.option("--json", "output_json", is_flag=True, default=False, show_default=True, help="Output as JSON")
 @click.help_option("-h", "--help")
-def subjects(detailed: bool, output_json: bool) -> None:
+def subjects(detailed: bool, timeframe: str, output_json: bool) -> None:
     """Show statistics by subject."""
 
-    repo = repository.ProblemRepository()
-    stats = repo.get_repository_statistics()
-    subject_stats = {}
+    timeframe_enum = AnalyticsTimeframe(timeframe)
+    
+    # Use enhanced analytics engine
+    with AnalyticsEngine() as engine:
+        overview_data = engine.get_overview(timeframe_enum)
+    
+    if output_json:
+        # Convert subject stats to dict for JSON output
+        from dataclasses import asdict
+        subject_data = {name: asdict(stats) for name, stats in overview_data.subjects.items()}
+        click.echo(json.dumps(subject_data, indent=2, default=str))
+        return
 
-        for subject in schemas.Subject:
-            problems = repo.list_problems(subject=subject, raw=True)
-            if not problems:
-                continue
+    # Rich display
+    console.print("📚 [bold cyan]Subject Analysis[/bold cyan]")
+    console.print()
 
-            # Basic counts
-            total = len(problems)
+    if not overview_data.subjects:
+        console.print("No subjects found with problems.")
+        return
 
-            # Difficulty distribution
-            difficulties = [p.difficulty for p in problems if p.difficulty]
-            diff_dist = {1: 0, 2: 0, 3: 0}
-            for d in difficulties:
-                if d in diff_dist:
-                    diff_dist[d] += 1
+    for subject_name, subject_stats in overview_data.subjects.items():
+        # Subject panel
+        subject_table = Table(show_header=False, box=None)
+        subject_table.add_column("Metric", style="bold")
+        subject_table.add_column("Value")
 
-            # Chapter distribution
-            chapters = defaultdict(int)
-            for p in problems:
-                if p.chapter:
-                    chapters[p.chapter] += 1
+        subject_table.add_row("Total Problems", str(subject_stats.total_problems))
+        subject_table.add_row("Variants", str(subject_stats.variants))
+        subject_table.add_row("Chapters", str(subject_stats.chapter_count))
+        subject_table.add_row("Topics", str(subject_stats.topic_count))
 
-            # Derived problems count
-            derived_count = session.query(models.DerivedProblem).join(
-                models.Problem
-            ).filter(models.Problem.subject == subject.value).count()
+        # Difficulty breakdown
+        diff = subject_stats.difficulty
+        diff_text = f"Easy: {diff.easy}, Medium: {diff.medium}, Hard: {diff.hard}"
+        if diff.unassigned > 0:
+            diff_text += f", Unassigned: {diff.unassigned}"
+        subject_table.add_row("Difficulty", diff_text)
 
-            subject_stats[subject.value] = {
-                "total": total,
-                "difficulty_distribution": diff_dist,
-                "chapters": dict(chapters) if detailed else len(chapters),
-                "derived_problems": derived_count
-            }
+        # Derived types summary
+        derived = subject_stats.derived_types
+        if derived.total > 0:
+            subject_table.add_row("Derived Problems", str(derived.total))
+            subject_table.add_row("Most Common Type", derived.most_common.replace("_", " ").title())
 
-        if output_json:
-            import json
-            click.echo(json.dumps(subject_stats, indent=2))
-            return
+        # Recent activity if timeframe is not all time
+        if timeframe_enum != AnalyticsTimeframe.ALL_TIME and subject_stats.recent_activity > 0:
+            subject_table.add_row("Recent Activity", str(subject_stats.recent_activity))
 
-        # Rich display
-        console.print("📚 [bold cyan]Subject Analysis[/bold cyan]")
-        console.print()
+        console.print(Panel(subject_table, title=f"📖 {subject_name.title()}", style="blue"))
 
-        for subject_name, stats in subject_stats.items():
-            # Subject panel
-            subject_table = Table(show_header=False, box=None)
-            subject_table.add_column("Metric", style="bold")
-            subject_table.add_column("Value")
-
-            subject_table.add_row("Total Problems", str(stats["total"]))
-            subject_table.add_row("Derived Problems",
-                                  str(stats["derived_problems"]))
-
-            if detailed:
-                subject_table.add_row("Chapters", str(len(stats["chapters"])))
-            else:
-                subject_table.add_row("Chapters", str(stats["chapters"]))
-
-            # Difficulty breakdown
-            diff_dist = stats["difficulty_distribution"]
-            diff_text = f"Easy: {diff_dist[1]}, Medium: {diff_dist[2]}, Hard: {diff_dist[3]}"
-            subject_table.add_row("Difficulty", diff_text)
-
-            console.print(
-                Panel(subject_table, title=f"📖 {subject_name.title()}", style="blue"))
-
-            # Show chapters if detailed
-            if detailed and isinstance(stats["chapters"], dict) and stats["chapters"]:
+        # Show detailed breakdown if requested
+        if detailed:
+            # Chapters breakdown
+            if subject_stats.chapters:
                 chapter_table = Table(title="Chapters", style="green")
                 chapter_table.add_column("Chapter", style="bold")
                 chapter_table.add_column("Problems", justify="right")
 
-                for chapter, count in sorted(stats["chapters"].items()):
+                for chapter, count in sorted(subject_stats.chapters.items(), key=lambda x: x[1], reverse=True):
                     chapter_table.add_row(chapter, str(count))
 
                 console.print(chapter_table)
 
-            console.print()
+            # Top topics
+            if subject_stats.topics:
+                topic_table = Table(title="Top Topics", style="cyan")
+                topic_table.add_column("Topic", style="bold")
+                topic_table.add_column("Problems", justify="right")
+
+                # Show top 10 topics
+                sorted_topics = sorted(subject_stats.topics.items(), key=lambda x: x[1], reverse=True)[:10]
+                for topic, count in sorted_topics:
+                    topic_table.add_row(topic, str(count))
+
+                console.print(topic_table)
+
+            # Derived types breakdown
+            if derived.total > 0:
+                derived_table = Table(title="Derived Problem Types", style="magenta")
+                derived_table.add_column("Type", style="bold")
+                derived_table.add_column("Count", justify="right")
+
+                type_mapping = {
+                    "mcq_single": "MCQ Single",
+                    "mcq_multi": "MCQ Multi", 
+                    "integer_type": "Integer Type",
+                    "assertion_reason": "Assertion Reason",
+                    "match_type": "Match Type",
+                    "subjective_type": "Subjective"
+                }
+                
+                for attr_name, display_name in type_mapping.items():
+                    count = getattr(derived, attr_name, 0)
+                    if count > 0:
+                        derived_table.add_row(display_name, str(count))
+
+                console.print(derived_table)
+
+        console.print()
 
 
 @analytics.command("topics")
@@ -240,21 +281,21 @@ def topics(subject: Optional[str], min_count: int, limit: int, output_json: bool
     subject_enum = schemas.Subject(subject) if subject else None
     problems = repo.list_problems(subject=subject_enum, raw=True)
 
-        # Count topics
-        topic_counts = defaultdict(int)
-        topic_subjects = defaultdict(set)
-        topic_difficulties = defaultdict(list)
+    # Count topics
+    topic_counts = defaultdict(int)
+    topic_subjects = defaultdict(set)
+    topic_difficulties = defaultdict(list)
 
-        for problem in problems:
-            if problem.topics:
-                for topic in problem.topics:
-                    if isinstance(topic, str) and topic.strip():
-                        clean_topic = topic.strip()
-                        topic_counts[clean_topic] += 1
-                        topic_subjects[clean_topic].add(problem.subject)
-                        if problem.difficulty:
-                            topic_difficulties[clean_topic].append(
-                                problem.difficulty)
+    for problem in problems:
+        if problem.get("topics"):
+            for topic in problem["topics"]:
+                if isinstance(topic, str) and topic.strip():
+                    clean_topic = topic.strip()
+                    topic_counts[clean_topic] += 1
+                    topic_subjects[clean_topic].add(problem.get("subject", "unknown"))
+                    if problem.get("difficulty"):
+                        topic_difficulties[clean_topic].append(
+                            problem["difficulty"])
 
         # Filter and sort
         filtered_topics = {
@@ -321,29 +362,29 @@ def difficulty(subject: Optional[str], output_json: bool) -> None:
 
     subject_enum = schemas.Subject(subject) if subject else None
 
-        # Get difficulty distribution
-        difficulty_stats = {}
-        total_with_difficulty = 0
+    # Get difficulty distribution
+    difficulty_stats = {}
+    total_with_difficulty = 0
 
-        for diff in [1, 2, 3]:
-            count = repo.count_problems(
-                subject=subject_enum, difficulty_min=diff, difficulty_max=diff)
-            difficulty_stats[diff] = count
-            total_with_difficulty += count
+    for diff in [1, 2, 3]:
+        count = repo.count_problems(
+            subject=subject_enum, difficulty_min=diff, difficulty_max=diff)
+        difficulty_stats[diff] = count
+        total_with_difficulty += count
 
-        # Count problems without difficulty
-        total_problems = repo.count_problems(subject=subject_enum)
-        without_difficulty = total_problems - total_with_difficulty
+    # Count problems without difficulty
+    total_problems = repo.count_problems(subject=subject_enum)
+    without_difficulty = total_problems - total_with_difficulty
 
-        # Get average difficulty by subject if no subject filter
-        subject_averages = {}
-        if not subject:
-            for subj in schemas.Subject:
-                problems = repo.list_problems(subject=subj, raw=True)
-                difficulties = [p.difficulty for p in problems if p.difficulty]
-                if difficulties:
-                    avg = sum(difficulties) / len(difficulties)
-                    subject_averages[subj.value] = round(avg, 2)
+    # Get average difficulty by subject if no subject filter
+    subject_averages = {}
+    if not subject:
+        for subj in schemas.Subject:
+            problems = repo.list_problems(subject=subj, raw=True)
+            difficulties = [p.get("difficulty") for p in problems if p.get("difficulty")]
+            if difficulties:
+                avg = sum(difficulties) / len(difficulties)
+                subject_averages[subj.value] = round(avg, 2)
 
         stats = {
             "difficulty_distribution": difficulty_stats,
@@ -423,84 +464,93 @@ def variants(subject: Optional[str], show_orphans: bool, output_json: bool) -> N
     child_counts = defaultdict(int)
     relation_types = defaultdict(int)
 
-        for variant in variants:
-            parent_counts[variant.parent_problem_id] += 1
-            child_counts[variant.child_problem_id] += 1
-            relation_types[variant.relation_type] += 1
+    # Get variant relationships from Git repository
+    for problem in problems:
+        problem_id = problem.get("problem_id")
+        if problem_id:
+            relationships = repo.get_problem_relationships(problem_id)
+            if relationships.get("variants"):
+                parent_counts[problem_id] += len(relationships["variants"])
+            if relationships.get("parent"):
+                child_counts[problem_id] += 1
+                # Infer relation type from problem type
+                if problem.get("type") == "variant":
+                    relation_types["variant"] += 1
+                elif problem.get("type") == "derived":
+                    relation_types["derived"] += 1
 
-        # Find problems without variants
-        orphan_count = 0
-        if show_orphans:
-            subject_enum = schemas.Subject(subject) if subject else None
-            all_problems = repo.list_problems(subject=subject_enum, raw=True)
-            all_problem_ids = {p.id for p in all_problems}
-            variant_problem_ids = set(
-                parent_counts.keys()) | set(child_counts.keys())
-            orphan_count = len(all_problem_ids - variant_problem_ids)
+    # Find problems without variants
+    orphan_count = 0
+    if show_orphans:
+        subject_enum = schemas.Subject(subject) if subject else None
+        all_problems = repo.list_problems(subject=subject_enum, raw=True)
+        all_problem_ids = {p.get("problem_id") for p in all_problems if p.get("problem_id")}
+        variant_problem_ids = set(parent_counts.keys()) | set(child_counts.keys())
+        orphan_count = len(all_problem_ids - variant_problem_ids)
 
-        stats = {
-            "total_variants": len(variants),
-            "problems_with_variants": len(parent_counts),
-            "variant_problems": len(child_counts),
-            "relation_types": dict(relation_types),
-            "orphan_problems": orphan_count if show_orphans else None
-        }
+    variant_stats = {
+        "total_variants": sum(parent_counts.values()),
+        "problems_with_variants": len(parent_counts),
+        "variant_problems": len(child_counts),
+        "relation_types": dict(relation_types),
+        "orphan_problems": orphan_count if show_orphans else None
+    }
 
-        if output_json:
-            import json
-            click.echo(json.dumps(stats, indent=2))
-            return
+    if output_json:
+        import json
+        click.echo(json.dumps(variant_stats, indent=2))
+        return
 
-        # Rich display
-        title = "🔗 Variant Analysis"
-        if subject:
-            title += f" - {subject.title()}"
-        console.print(f"[bold cyan]{title}[/bold cyan]")
+    # Rich display
+    title = "🔗 Variant Analysis"
+    if subject:
+        title += f" - {subject.title()}"
+    console.print(f"[bold cyan]{title}[/bold cyan]")
+    console.print()
+
+    # Main stats
+    main_table = Table(title="Variant Statistics", style="blue")
+    main_table.add_column("Metric", style="bold")
+    main_table.add_column("Count", justify="right")
+
+    main_table.add_row("Total Variant Relationships", str(variant_stats["total_variants"]))
+    main_table.add_row("Problems with Variants", str(variant_stats["problems_with_variants"]))
+    main_table.add_row("Variant Problems Created", str(variant_stats["variant_problems"]))
+
+    if show_orphans:
+        main_table.add_row("Problems without Variants", str(variant_stats["orphan_problems"] or 0))
+
+    console.print(main_table)
+
+    # Relation types
+    if relation_types:
         console.print()
+        rel_table = Table(
+            title="Variant Relationship Types", style="green")
+        rel_table.add_column("Relationship Type", style="bold")
+        rel_table.add_column("Count", justify="right")
 
-        # Main stats
-        main_table = Table(title="Variant Statistics", style="blue")
-        main_table.add_column("Metric", style="bold")
-        main_table.add_column("Count", justify="right")
+        for rel_type, count in sorted(relation_types.items()):
+            display_name = rel_type.replace("_", " ").title()
+            rel_table.add_row(display_name, str(count))
 
-        main_table.add_row("Total Variant Relationships", str(len(variants)))
-        main_table.add_row("Problems with Variants", str(len(parent_counts)))
-        main_table.add_row("Variant Problems Created", str(len(child_counts)))
+        console.print(rel_table)
 
-        if show_orphans:
-            main_table.add_row("Problems without Variants", str(orphan_count))
+    # Top variant producers
+    if parent_counts:
+        console.print()
+        top_parents = sorted(parent_counts.items(),
+                             key=lambda x: x[1], reverse=True)[:10]
 
-        console.print(main_table)
+        parent_table = Table(
+            title="Top Variant Producers", style="magenta")
+        parent_table.add_column("Problem ID", style="bold")
+        parent_table.add_column("Variants Created", justify="right")
 
-        # Relation types
-        if relation_types:
-            console.print()
-            rel_table = Table(
-                title="Variant Relationship Types", style="green")
-            rel_table.add_column("Relationship Type", style="bold")
-            rel_table.add_column("Count", justify="right")
+        for problem_id, count in top_parents:
+            parent_table.add_row(problem_id, str(count))
 
-            for rel_type, count in sorted(relation_types.items()):
-                display_name = rel_type.replace("_", " ").title()
-                rel_table.add_row(display_name, str(count))
-
-            console.print(rel_table)
-
-        # Top variant producers
-        if parent_counts:
-            console.print()
-            top_parents = sorted(parent_counts.items(),
-                                 key=lambda x: x[1], reverse=True)[:10]
-
-            parent_table = Table(
-                title="Top Variant Producers", style="magenta")
-            parent_table.add_column("Problem ID", style="bold")
-            parent_table.add_column("Variants Created", justify="right")
-
-            for problem_id, count in top_parents:
-                parent_table.add_row(problem_id, str(count))
-
-            console.print(parent_table)
+        console.print(parent_table)
 
 
 def register_analytics_commands(cli_group: click.Group) -> None:

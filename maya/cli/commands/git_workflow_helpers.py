@@ -10,8 +10,8 @@ from pathlib import Path
 from typing import Optional, List, Dict, Any
 from datetime import datetime
 
-from maya.core.git_integration import GitRepository, GitError, GitStatus
-from maya.core.git_problem_repository import GitProblemRepository
+from maya.core.storage.git_integration import GitRepository, GitError, GitStatus
+from maya.core.storage.git_problem_repository import GitProblemRepository
 
 
 class GitWorkflowHelper:
